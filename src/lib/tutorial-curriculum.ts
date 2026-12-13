@@ -260,7 +260,7 @@ export interface TutorialLessonDefinition {
 }
 
 const LESSON_1_CHARS = ["a", "s", "d", "f", "g"] as const;
-const LESSON_3_CHARS = [";", "l", "k", "j", "h"] as const;
+const LESSON_3_CHARS = [";", ",", "l", "k", "j", "h"] as const;
 const LESSON_3_LETTERS = ["l", "k", "j", "h"] as const;
 const LESSON_5_CHARS = ["q", "w", "e", "r", "t"] as const;
 const LESSON_7_CHARS = ["p", "o", "i", "u", "y"] as const;
@@ -274,8 +274,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "keys",
     title: "Home Row Left + Reach",
     shortTitle: "home left",
-    description:
-      "Rest your left fingers on A, S, D, F and stretch your left index to G. Type 30 spaced key targets.",
+    description: "Repeat a s d f g across 30 cycles to build left-hand home row precision.",
     focusChars: LESSON_1_CHARS,
     allowedChars: LESSON_1_CHARS,
     wordLetterChars: LESSON_1_CHARS,
@@ -287,8 +286,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "words",
     title: "Lesson 1 Word Drill",
     shortTitle: "left words",
-    description:
-      "Lock in your left home row by typing real English words built strictly from A, S, D, F, and G.",
+    description: "Type real words formed strictly from a, s, d, f, and g.",
     focusChars: LESSON_1_CHARS,
     allowedChars: LESSON_1_CHARS,
     wordLetterChars: LESSON_1_CHARS,
@@ -300,8 +298,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "keys",
     title: "Home Row Right + Reach",
     shortTitle: "home right",
-    description:
-      "Anchor your right fingers on J, K, L, ; and reach inward to H with your right index finger.",
+    description: "Repeat ; , l k j h across 30 cycles for right-hand home row control.",
     focusChars: LESSON_3_CHARS,
     allowedChars: LESSON_3_CHARS,
     wordLetterChars: LESSON_3_CHARS,
@@ -313,10 +310,9 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "words",
     title: "Combined Home Rows Word Drill",
     shortTitle: "home words",
-    description:
-      "Coordinate both hands across A, S, D, F, G and H, J, K, L with balanced two-hand home row words.",
-    focusChars: [...LESSON_1_CHARS, ...LESSON_3_CHARS],
-    allowedChars: [...LESSON_1_CHARS, ...LESSON_3_CHARS],
+    description: "Drill two-hand words strictly from a, s, d, f, g and l, k, j, h.",
+    focusChars: [...LESSON_1_CHARS, ...LESSON_3_LETTERS],
+    allowedChars: [...LESSON_1_CHARS, ";", ...LESSON_3_LETTERS],
     wordLetterChars: [...LESSON_1_CHARS, ...LESSON_3_LETTERS],
     optionalPunctuationChars: [";"],
     preferCrossHand: true,
@@ -330,8 +326,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "keys",
     title: "Top Row Left",
     shortTitle: "top left",
-    description:
-      "Lift from home row to hit Q, W, E, R and stretch your left index up to T cleanly.",
+    description: "Repeat q w e r t across 30 cycles for left top-row reaches.",
     focusChars: LESSON_5_CHARS,
     allowedChars: LESSON_5_CHARS,
     wordLetterChars: LESSON_5_CHARS,
@@ -344,7 +339,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     title: "Top Row Left + Home Rows Word Drill",
     shortTitle: "top-L + home",
     description:
-      "Practice fluent left top-row reaches woven through full home-row English vocabulary.",
+      "Type real words formed strictly from Lessons 1, 3, and 5 letters.",
     focusChars: [...LESSON_1_CHARS, ...LESSON_3_LETTERS, ...LESSON_5_CHARS],
     allowedChars: [...LESSON_1_CHARS, ...LESSON_3_LETTERS, ...LESSON_5_CHARS],
     wordLetterChars: [...LESSON_1_CHARS, ...LESSON_3_LETTERS, ...LESSON_5_CHARS],
@@ -357,7 +352,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     title: "Top Row Right",
     shortTitle: "top right",
     description:
-      "Train right-hand upward motions across Y, U, I, O, and P before returning to J, K, L, ;.",
+      "Repeat p o i u y across 30 cycles for right top-row accuracy.",
     focusChars: LESSON_7_CHARS,
     allowedChars: LESSON_7_CHARS,
     wordLetterChars: LESSON_7_CHARS,
@@ -370,7 +365,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     title: "Top Row + Right Home Row Drill",
     shortTitle: "top + R-home",
     description:
-      "Combine Lessons 3, 5, and 7 (L, K, J, H + Q, W, E, R, T + P, O, I, U, Y) with strict key isolation.",
+      "Drill words formed strictly from Lessons 3, 5, and 7 (l k j h, q–t, p–y).",
     focusChars: [...LESSON_3_LETTERS, ...LESSON_5_CHARS, ...LESSON_7_CHARS],
     allowedChars: [...LESSON_3_LETTERS, ...LESSON_5_CHARS, ...LESSON_7_CHARS],
     wordLetterChars: [...LESSON_3_LETTERS, ...LESSON_5_CHARS, ...LESSON_7_CHARS],
@@ -383,7 +378,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     title: "Bottom Row Right",
     shortTitle: "bottom right",
     description:
-      "Drop smoothly to B (left index), N, M (right index), comma (right middle), and period (right ring).",
+      "Repeat . , m n b across 30 cycles for right bottom-row control.",
     focusChars: LESSON_9_CHARS,
     allowedChars: LESSON_9_CHARS,
     wordLetterChars: LESSON_9_CHARS,
@@ -396,7 +391,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     title: "Mixed Drill (Top + Right Home + Bottom Right)",
     shortTitle: "mixed 3·5·7·9",
     description:
-      "Drill real multi-syllable words and comma/period phrasing across Lessons 3, 5, 7, and 9.",
+      "Practice mixed words from Lessons 3, 5, 7, and 9 with optional . and ,.",
     focusChars: [
       ...LESSON_3_LETTERS,
       ...LESSON_5_CHARS,
@@ -424,8 +419,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "keys",
     title: "Bottom Row Left",
     shortTitle: "bottom left",
-    description:
-      "Master the final four letters on the left bottom row: Z, X, C, and V.",
+    description: "Repeat z x c v across 30 cycles for left bottom-row control.",
     focusChars: LESSON_11_CHARS,
     allowedChars: LESSON_11_CHARS,
     wordLetterChars: LESSON_11_CHARS,
@@ -437,8 +431,7 @@ export const TUTORIAL_LESSONS: readonly TutorialLessonDefinition[] = [
     kind: "words",
     title: "Master Cumulative Drill",
     shortTitle: "master a-z",
-    description:
-      "Put all 26 letters together across home, top, and bottom rows to graduate to full typing tests.",
+    description: "Drill full A–Z vocabulary across all learned lessons.",
     focusChars: [
       ...LESSON_1_CHARS,
       ...LESSON_3_LETTERS,
@@ -1588,69 +1581,10 @@ function generateProceduralWord(
 
 function buildKeyIntroSequence(
   lesson: TutorialLessonDefinition,
-  targetCount: number,
-  rng: () => number
+  targetCount: number
 ): string[] {
-  const chars = [...lesson.allowedChars];
-  // Lesson 1 generates strictly 30 single-character spaced drills so both item count and
-  // character count equal 30 and every item strictly uses {a, s, d, f, g}.
-  if (lesson.id === 1) {
-    // Progressive home-row left anchor -> outward -> reach 'g' -> randomized balanced practice
-    const introSequence = [
-      "f",
-      "f",
-      "d",
-      "d",
-      "s",
-      "s",
-      "a",
-      "a",
-      "f",
-      "g",
-      "g",
-      "f",
-      "d",
-      "s",
-      "a",
-    ];
-    const items: string[] = [];
-    for (let i = 0; i < targetCount; i++) {
-      if (i < introSequence.length) {
-        items.push(introSequence[i]);
-      } else {
-        let pick = chars[Math.floor(rng() * chars.length)];
-        if (chars.length > 1 && i >= introSequence.length && pick === items[i - 1] && rng() < 0.65) {
-          const alt = chars.filter((c) => c !== items[i - 1]);
-          pick = alt[Math.floor(rng() * alt.length)];
-        }
-        items.push(pick);
-      }
-    }
-    return items.slice(0, targetCount);
-  }
-
-  // Remaining key-intro lessons (3, 5, 7, 9, 11): 15 guided single-key strikes followed
-  // by 15 smooth 2-key finger transitions strictly from that lesson's character set.
-  const ordered = [...chars].reverse(); // Index anchor first (j/t/y/b/v or balanced order)
-  const items: string[] = [];
-
-  for (let i = 0; i < targetCount; i++) {
-    if (i < ordered.length * 2) {
-      items.push(ordered[Math.floor(i / 2) % ordered.length]);
-    } else if (i < ordered.length * 3) {
-      items.push(chars[Math.floor(rng() * chars.length)]);
-    } else {
-      const a = chars[Math.floor(rng() * chars.length)];
-      let b = chars[Math.floor(rng() * chars.length)];
-      if (chars.length > 1 && b === a && rng() < 0.6) {
-        const others = chars.filter((c) => c !== a);
-        b = others[Math.floor(rng() * others.length)];
-      }
-      items.push(rng() < 0.45 ? a : `${a}${b}`);
-    }
-  }
-
-  return items.slice(0, targetCount);
+  const cycleToken = lesson.focusChars.join("");
+  return Array.from({ length: targetCount }, () => cycleToken);
 }
 
 /**
@@ -1670,7 +1604,7 @@ export function generateLessonContent(
   );
 
   if (lesson.kind === "keys") {
-    const sequence = buildKeyIntroSequence(lesson, targetCount, rng);
+    const sequence = buildKeyIntroSequence(lesson, targetCount);
     return assertValidLessonTokens(lesson.id, sequence, options);
   }
 

@@ -34,7 +34,7 @@ function makeDeterministicRng(seed = 1337): () => number {
 const EXPECTED_ALLOWED_SETS: Record<number, string[]> = {
   1: ["a", "s", "d", "f", "g"],
   2: ["a", "s", "d", "f", "g"],
-  3: [";", "l", "k", "j", "h"],
+  3: [";", ",", "l", "k", "j", "h"],
   4: ["a", "s", "d", "f", "g", ";", "l", "k", "j", "h"],
   5: ["q", "w", "e", "r", "t"],
   6: ["a", "s", "d", "f", "g", "l", "k", "j", "h", "q", "w", "e", "r", "t"],
@@ -108,28 +108,35 @@ describe("tutorial 12-lesson curriculum & strict content generators", () => {
     }
   });
 
-  it("Lesson 1 generates strictly 30 spaced items using only {a, s, d, f, g}", () => {
-    const allowed = new Set(["a", "s", "d", "f", "g"]);
-    for (const seed of [1, 42, 99, 2026]) {
-      const tokens = generateLessonContent(1, {
-        rng: makeDeterministicRng(seed),
+  it("all odd lessons (1, 3, 5, 7, 9, 11) repeat their exact key sequence 30 times", () => {
+    const expectedOddCycles: Record<number, { cycle: string; totalChars: number }> = {
+      1: { cycle: "asdfg", totalChars: 150 },
+      3: { cycle: ";,lkjh", totalChars: 180 },
+      5: { cycle: "qwert", totalChars: 150 },
+      7: { cycle: "poiuy", totalChars: 150 },
+      9: { cycle: ".,mnb", totalChars: 150 },
+      11: { cycle: "zxcv", totalChars: 120 },
+    };
+
+    for (const [idStr, expected] of Object.entries(expectedOddCycles)) {
+      const lessonId = Number(idStr);
+      const allowed = new Set(EXPECTED_ALLOWED_SETS[lessonId]);
+      const tokens = generateLessonContent(lessonId, {
+        rng: makeDeterministicRng(lessonId * 17),
       });
+
       assert.equal(tokens.length, 30);
-      assert.equal(tokens.join("").length, 30);
+      assert.equal(tokens.join("").length, expected.totalChars);
 
-      const seen = new Set<string>();
       for (const token of tokens) {
-        assert.equal(token.length, 1);
-        assert.ok(
-          allowed.has(token),
-          `Lesson 1 leaked unexpected character: ${token}`
+        assert.equal(
+          token,
+          expected.cycle,
+          `Lesson ${lessonId} expected "${expected.cycle}", got "${token}"`
         );
-        seen.add(token);
-      }
-
-      // Covers every one of the 5 taught keys
-      for (const ch of allowed) {
-        assert.ok(seen.has(ch), `Lesson 1 missing taught char: ${ch}`);
+        for (const ch of token) {
+          assert.ok(allowed.has(ch));
+        }
       }
     }
   });
@@ -242,7 +249,7 @@ describe("tutorial 12-lesson curriculum & strict content generators", () => {
       isTokenAllowedForLesson("foo;bar", 4, { includeSemicolon: true }),
       false
     );
-    assert.deepEqual(getAllowedCharsForLesson(3), [";", "l", "k", "j", "h"]);
+    assert.deepEqual(getAllowedCharsForLesson(3), [";", ",", "l", "k", "j", "h"]);
   });
 
   it("maps every lesson character to accurate QWERTY fingers, anchors, reach keys, and Spacebar", () => {
