@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: typcore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: typcore
+    ports:
+      - "5432:5432"
+    volumes:
+      - typcore_pgdata:/var/lib/postgresql/data
+
+volumes:
+  typcore_pgdata:

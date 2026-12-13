@@ -1,0 +1,520 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { TOP_200_WORDS, generateWords, parseCustomText } from "../words.ts";
+import { QUOTES, getRandomQuote, quoteToWords } from "../quotes.ts";
+import { THEMES, getThemeById } from "../themes.ts";
+import {
+  HIDDEN_INPUT_SENTINEL,
+  classifyBeforeInput,
+  classifyInputChange,
+  extractCommittedInputText,
+  keyboardEventToAction,
+} from "../input-bridge.ts";
+import {
+  MAX_EXTRA_CHARS,
+  applyInputAction,
+  calculateConsistency,
+  calculateTestResult,
+  countCorrectCharsForWpm,
+  createEngineState,
+  getWordCharacterTokens,
+  type TestConfig,
+} from "../typing-engine.ts";
+import { computeViewportScrollState } from "../viewport-scroll.ts";
+
+const BASE_TIME_CONFIG: TestConfig = {
+  mode: "time",
+  timeSeconds: 15,
+  wordCount: 25,
+  punctuation: false,
+  numbers: false,
+  quoteLength: "all",
+};
+
+const BASE_WORDS_CONFIG: TestConfig = {
+  mode: "words",
+  timeSeconds: 30,
+  wordCount: 10,
+  punctuation: false,
+  numbers: false,
+  quoteLength: "all",
+};
+
+describe("word generation & modifiers", () => {
+  it("contains exactly 200 unique common English words", () => {
+    assert.equal(TOP_200_WORDS.length, 200);
+    assert.equal(new Set(TOP_200_WORDS).size, 200);
+    for (const word of TOP_200_WORDS) {
+      assert.match(word, /^[a-z]+$/);
+    }
+  });
+
+  it("generates requested word counts without consecutive duplicates", () => {
+    const words = generateWords(100);
+    assert.equal(words.length, 100);
+    for (let i = 1; i < words.length; i++) {
+      assert.notEqual(words[i], words[i - 1]);
+      assert.ok((TOP_200_WORDS as readonly string[]).includes(words[i]));
+    }
+  });
+
+  it("handles zero or negative counts safely", () => {
+    assert.deepEqual(generateWords(0), []);
+    assert.deepEqual(generateWords(-5), []);
+  });
+
+  it("injects punctuation and capitalization when punctuation modifier is enabled", () => {
+    const words = generateWords(80, { punctuation: true });
+    assert.equal(words.length, 80);
+    assert.match(words[0], /^[A-Z]/);
+    const hasPunct = words.some((w) => /[.,?!:;"']/.test(w));
+    assert.ok(hasPunct);
+  });
+
+  it("injects numeric tokens when numbers modifier is enabled (with and without punctuation)", () => {
+    const numOnly = generateWords(120, { numbers: true });
+    assert.equal(numOnly.length, 120);
+    assert.ok(numOnly.some((w) => /^\d+$/.test(w)));
+
+    const numAndPunct = generateWords(120, { numbers: true, punctuation: true });
+    assert.equal(numAndPunct.length, 120);
+    assert.ok(numAndPunct.some((w) => /^\d+[.,?!]?$/.test(w)));
+  });
+
+  it("parses custom prose and code snippets cleanly", () => {
+    const tokens = parseCustomText("  const sum = (a, b) =>\n  a + b;\n");
+    assert.deepEqual(tokens, ["const", "sum", "=", "(a,", "b)", "=>", "a", "+", "b;"]);
+
+    const normalized = parseCustomText(
+      "\u201CHello,\u201D she said\u2014it\u2019s\u00A0a\u200B test\u2026"
+    );
+    assert.deepEqual(normalized, ['"Hello,"', "she", "said-it's", "a", "test..."]);
+  });
+});
+
+describe("quotes dataset", () => {
+  it("provides 30+ printable ASCII quotes across short, medium, and long tiers", () => {
+    assert.ok(QUOTES.length >= 30);
+    const tiers = new Set(QUOTES.map((q) => q.length));
+    assert.ok(tiers.has("short"));
+    assert.ok(tiers.has("medium"));
+    assert.ok(tiers.has("long"));
+
+    for (const quote of QUOTES) {
+      assert.ok(quote.author.trim().length > 0);
+      assert.match(quote.text, /^[\x20-\x7E]+$/);
+      assert.ok(quoteToWords(quote).length >= 4);
+    }
+
+    const shortQuote = getRandomQuote("short");
+    assert.equal(shortQuote.length, "short");
+  });
+});
+
+describe("typing engine character states and navigation", () => {
+  it("tracks untyped, correct, incorrect, extra, and missed states", () => {
+    const activeTokens = getWordCharacterTokens("hello", "helxoab", false);
+    assert.deepEqual(
+      activeTokens.tokens.map((t) => t.state),
+      [
+        "correct",
+        "correct",
+        "correct",
+        "incorrect",
+        "correct",
+        "extra",
+        "extra",
+      ]
+    );
+    assert.equal(activeTokens.hasError, true);
+
+    const submittedWithSkipped = getWordCharacterTokens("hello", "he", true);
+    assert.deepEqual(
+      submittedWithSkipped.tokens.map((t) => t.state),
+      ["correct", "correct", "missed", "missed", "missed"]
+    );
+    assert.equal(submittedWithSkipped.hasError, true);
+
+    const untypedTokens = getWordCharacterTokens("hi", "", false);
+    assert.deepEqual(
+      untypedTokens.tokens.map((t) => t.state),
+      ["untyped", "untyped"]
+    );
+    assert.equal(untypedTokens.hasError, false);
+  });
+
+  it("caps extra characters per word at MAX_EXTRA_CHARS", () => {
+    const state = createEngineState(["the"]);
+    for (let i = 0; i < 30; i++) {
+      applyInputAction(state, { type: "char", char: "x" }, "time");
+    }
+    assert.equal(state.typedWords[0].length, 3 + MAX_EXTRA_CHARS);
+  });
+
+  it("handles Backspace, Ctrl/Alt+Backspace, and jumping back to errored words", () => {
+    const state = createEngineState(["the", "cat", "dog"]);
+
+    for (const ch of "the") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+    applyInputAction(state, { type: "space" }, "words");
+    assert.equal(state.currentWordIndex, 1);
+
+    applyInputAction(
+      state,
+      { type: "backspace", wholeWord: false },
+      "words"
+    );
+    assert.equal(state.currentWordIndex, 1);
+
+    for (const ch of "ca") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+    applyInputAction(state, { type: "space" }, "words");
+    assert.equal(state.currentWordIndex, 2);
+
+    applyInputAction(
+      state,
+      { type: "backspace", wholeWord: false },
+      "words"
+    );
+    assert.equal(state.currentWordIndex, 1);
+    assert.equal(state.typedWords[1], "ca");
+
+    applyInputAction(state, { type: "backspace", wholeWord: true }, "words");
+    assert.equal(state.typedWords[1], "");
+    assert.equal(state.currentWordIndex, 1);
+
+    applyInputAction(state, { type: "char", char: "c" }, "words");
+    applyInputAction(state, { type: "space" }, "words");
+    assert.equal(state.currentWordIndex, 2);
+    applyInputAction(state, { type: "backspace", wholeWord: true }, "words");
+    assert.equal(state.currentWordIndex, 1);
+    assert.equal(state.typedWords[1], "");
+  });
+
+  it("completes quote and custom modes identically to finite word modes", () => {
+    for (const mode of ["words", "quote", "custom"] as const) {
+      const state = createEngineState(["Hello,", "world!"]);
+      for (const ch of "Hello,") {
+        applyInputAction(state, { type: "char", char: ch }, mode);
+      }
+      applyInputAction(state, { type: "space" }, mode);
+      for (const ch of "world") {
+        const step = applyInputAction(state, { type: "char", char: ch }, mode);
+        assert.equal(step.completedTest, false);
+      }
+      const finalStep = applyInputAction(
+        state,
+        { type: "char", char: "!" },
+        mode
+      );
+      assert.equal(finalStep.completedTest, true);
+    }
+  });
+
+  it("ignores leading space on an empty word and finishes on Space with typo", () => {
+    const state = createEngineState(["the", "cat"]);
+
+    const leadingSpace = applyInputAction(state, { type: "space" }, "words");
+    assert.equal(leadingSpace.startedTest, false);
+    assert.equal(state.currentWordIndex, 0);
+
+    for (const ch of "the") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+    applyInputAction(state, { type: "space" }, "words");
+
+    for (const ch of "cax") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+    const endSpace = applyInputAction(state, { type: "space" }, "words");
+    assert.equal(endSpace.completedTest, true);
+
+    const res = calculateTestResult(state, 10_000, BASE_WORDS_CONFIG);
+    assert.equal(res.characters.correct, 5);
+    assert.equal(res.characters.incorrect, 1);
+  });
+
+  it("completes finite mode when Backspace fixes an extra-char typo on final word without trailing space credit", () => {
+    const state = createEngineState(["the", "cat"]);
+
+    for (const ch of "the") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+    applyInputAction(state, { type: "space" }, "words");
+
+    // Simulate extra-char state on final word (e.g. mobile batch/autocorrect overshoot)
+    state.typedWords[1] = "catx";
+    state.totalKeystrokes += 4;
+    state.correctKeystrokes += 3;
+
+    const backStep = applyInputAction(
+      state,
+      { type: "backspace", wholeWord: false },
+      "words"
+    );
+    assert.equal(backStep.completedTest, true);
+    assert.equal(state.typedWords[1], "cat");
+
+    const res = calculateTestResult(state, 12_000, BASE_WORDS_CONFIG);
+    assert.equal(res.completedWords, 2);
+    assert.equal(res.correctSpaces, 1);
+    assert.equal(res.correctCharsForWpm, 7);
+
+    // Verify no phantom trailing space even if last word is cleanly submitted via spacebar
+    const altState = createEngineState(["the", "cat"]);
+    for (const ch of "the") {
+      applyInputAction(altState, { type: "char", char: ch }, "words");
+    }
+    applyInputAction(altState, { type: "space" }, "words");
+    for (const ch of "cat") {
+      applyInputAction(altState, { type: "char", char: ch }, "words");
+    }
+    altState.currentWordIndex = 2;
+    assert.equal(countCorrectCharsForWpm(altState, "words"), 7);
+    const altRes = calculateTestResult(altState, 12_000, BASE_WORDS_CONFIG);
+    assert.equal(altRes.correctSpaces, 1);
+  });
+
+  it("calculates Net WPM, Raw WPM, Accuracy %, and telemetry consistency", () => {
+    const state = createEngineState(["alpha", "bravo", "charlie"]);
+
+    for (const ch of "alpha") {
+      applyInputAction(state, { type: "char", char: ch }, "time");
+    }
+    applyInputAction(state, { type: "space" }, "time");
+
+    for (const ch of "brxvox") {
+      applyInputAction(state, { type: "char", char: ch }, "time");
+    }
+    applyInputAction(state, { type: "space" }, "time");
+
+    for (const ch of "ch") {
+      applyInputAction(state, { type: "char", char: ch }, "time");
+    }
+
+    assert.equal(countCorrectCharsForWpm(state, "time"), 12);
+
+    const result = calculateTestResult(state, 15_000, BASE_TIME_CONFIG, {
+      telemetry: [
+        { second: 1, wpm: 60, rawWpm: 60, errorsCount: 0 },
+        { second: 2, wpm: 60, rawWpm: 60, errorsCount: 1 },
+        { second: 3, wpm: 60, rawWpm: 60, errorsCount: 0 },
+      ],
+    });
+
+    assert.equal(result.characters.correct, 11);
+    assert.equal(result.characters.incorrect, 1);
+    assert.equal(result.characters.extra, 1);
+    assert.equal(result.characters.missed, 0);
+    assert.equal(result.netWpm, 10);
+    assert.equal(result.rawWpm, 12);
+    assert.equal(result.accuracy, 87);
+    assert.equal(result.consistency, 100);
+  });
+
+  it("calculates CV-based consistency accurately for steady vs uneven typing", () => {
+    const steady = calculateConsistency([
+      { second: 1, wpm: 60, rawWpm: 60, errorsCount: 0 },
+      { second: 2, wpm: 62, rawWpm: 60, errorsCount: 0 },
+      { second: 3, wpm: 61, rawWpm: 60, errorsCount: 0 },
+    ]);
+    assert.equal(steady, 100);
+
+    const varied = calculateConsistency([
+      { second: 1, wpm: 40, rawWpm: 24, errorsCount: 0 },
+      { second: 2, wpm: 60, rawWpm: 96, errorsCount: 1 },
+      { second: 3, wpm: 50, rawWpm: 48, errorsCount: 0 },
+      { second: 4, wpm: 65, rawWpm: 108, errorsCount: 0 },
+      { second: 5, wpm: 55, rawWpm: 36, errorsCount: 1 },
+    ]);
+    assert.equal(varied, 46);
+
+    assert.equal(calculateConsistency([]), 0);
+  });
+
+  it("counts skipped letters and reports hadError cleanly", () => {
+    const state = createEngineState(["world", "end"]);
+    const ok = applyInputAction(state, { type: "char", char: "w" }, "words");
+    assert.equal(ok.hadError, false);
+    applyInputAction(state, { type: "space" }, "words");
+
+    const err = applyInputAction(state, { type: "char", char: "x" }, "words");
+    assert.equal(err.hadError, true);
+    applyInputAction(state, { type: "backspace", wholeWord: true }, "words");
+
+    for (const ch of "end") {
+      applyInputAction(state, { type: "char", char: ch }, "words");
+    }
+
+    const result = calculateTestResult(state, 12_000, BASE_WORDS_CONFIG);
+    assert.equal(result.characters.correct, 4);
+    assert.equal(result.characters.missed, 4);
+  });
+
+  it("handles final-word Backspace completion across quote and custom modes without trailing space", () => {
+    for (const mode of ["quote", "custom"] as const) {
+      const state = createEngineState(["code", "end"]);
+      for (const ch of "code") {
+        applyInputAction(state, { type: "char", char: ch }, mode);
+      }
+      applyInputAction(state, { type: "space" }, mode);
+      state.typedWords[1] = "endx";
+      state.totalKeystrokes += 4;
+      state.correctKeystrokes += 3;
+
+      const back = applyInputAction(
+        state,
+        { type: "backspace", wholeWord: false },
+        mode
+      );
+      assert.equal(back.completedTest, true);
+      const res = calculateTestResult(state, 10_000, {
+        ...BASE_WORDS_CONFIG,
+        mode,
+      });
+      assert.equal(res.completedWords, 2);
+      assert.equal(res.correctSpaces, 1);
+      assert.equal(res.correctCharsForWpm, 8);
+    }
+  });
+});
+
+describe("mobile virtual keyboard & IME input bridge", () => {
+  it("strips hidden sentinel safely, supports swipe batches, blocks paste, and defers IME composition", () => {
+    assert.equal(
+      extractCommittedInputText(`${HIDDEN_INPUT_SENTINEL}hello`),
+      "hello"
+    );
+    assert.equal(
+      extractCommittedInputText(`hello${HIDDEN_INPUT_SENTINEL}`),
+      "hello"
+    );
+    assert.equal(extractCommittedInputText(HIDDEN_INPUT_SENTINEL), "");
+
+    assert.equal(classifyBeforeInput("insertFromPaste", false), "block_paste");
+    assert.equal(classifyBeforeInput("insertFromDrop", false), "block_paste");
+    assert.equal(
+      classifyBeforeInput("deleteContentBackward", false),
+      "backspace_char"
+    );
+    assert.equal(
+      classifyBeforeInput("deleteWordBackward", false),
+      "backspace_word"
+    );
+    assert.equal(classifyBeforeInput("deleteContentBackward", true), "allow");
+
+    assert.deepEqual(
+      classifyInputChange({
+        rawValue: `${HIDDEN_INPUT_SENTINEL}你`,
+        inputType: "insertCompositionText",
+        isComposingState: true,
+        eventIsComposing: true,
+      }),
+      { kind: "defer" }
+    );
+
+    assert.deepEqual(
+      classifyInputChange({
+        rawValue: "",
+        inputType: "deleteContentBackward",
+        isComposingState: false,
+        eventIsComposing: false,
+      }),
+      { kind: "backspace", wholeWord: false }
+    );
+
+    assert.deepEqual(
+      classifyInputChange({
+        rawValue: `${HIDDEN_INPUT_SENTINEL}autocorrect `,
+        inputType: "insertReplacementText",
+        isComposingState: false,
+        eventIsComposing: false,
+      }),
+      { kind: "commit", text: "autocorrect " }
+    );
+
+    assert.deepEqual(
+      classifyInputChange({
+        rawValue: `${HIDDEN_INPUT_SENTINEL}pasted`,
+        inputType: "insertFromPaste",
+        isComposingState: false,
+        eventIsComposing: false,
+      }),
+      { kind: "ignore" }
+    );
+
+    assert.equal(
+      keyboardEventToAction({
+        key: "Process",
+        ctrlKey: false,
+        altKey: false,
+        metaKey: false,
+        hasAltGraph: false,
+      }),
+      null
+    );
+    assert.deepEqual(
+      keyboardEventToAction({
+        key: "Backspace",
+        ctrlKey: true,
+        altKey: false,
+        metaKey: false,
+        hasAltGraph: false,
+      }),
+      { type: "backspace", wholeWord: true }
+    );
+  });
+});
+
+describe("3-line viewport scroll & breakpoint alignment", () => {
+  it("keeps 3-line height stable and snaps scrollOffset cleanly to whole row steps across resizes and wrapped tokens", () => {
+    const row0 = computeViewportScrollState({
+      baseTop: 0,
+      lineHeight: 35,
+      lineStep: 47,
+      activeCaretTop: 0,
+      prevScrollOffset: 0,
+    });
+    assert.deepEqual(row0, { viewportHeight: 129, scrollOffset: 0 });
+
+    // Advancing to row 2 (zero-indexed) scrolls smoothly by exactly 1 lineStep
+    const row2 = computeViewportScrollState({
+      baseTop: 0,
+      lineHeight: 35,
+      lineStep: 47,
+      activeCaretTop: 94,
+      prevScrollOffset: 0,
+    });
+    assert.deepEqual(row2, { viewportHeight: 129, scrollOffset: 47 });
+
+    // Breakpoint shift increases lineHeight to 39 / lineStep to 51 while on wrapped row 3:
+    // re-snaps prevScrollOffset cleanly onto an exact whole multiple of the new lineStep
+    const resizedRow3 = computeViewportScrollState({
+      baseTop: 0,
+      lineHeight: 39,
+      lineStep: 51,
+      activeCaretTop: 153,
+      prevScrollOffset: 94,
+    });
+    assert.deepEqual(resizedRow3, { viewportHeight: 141, scrollOffset: 102 });
+  });
+});
+
+describe("themes", () => {
+  it("provides at least 6 built-in themes with all required palette tokens", () => {
+    assert.ok(THEMES.length >= 6);
+    const ids = new Set(THEMES.map((t) => t.id));
+    assert.equal(ids.size, THEMES.length);
+    for (const theme of THEMES) {
+      assert.ok(theme.colors.bg.startsWith("#"));
+      assert.ok(theme.colors.main.startsWith("#"));
+      assert.ok(theme.colors.caret.startsWith("#"));
+      assert.ok(theme.colors.sub.startsWith("#"));
+      assert.ok(theme.colors.text.startsWith("#"));
+      assert.ok(theme.colors.error.startsWith("#"));
+    }
+    assert.equal(getThemeById("non-existent").id, THEMES[0].id);
+  });
+});

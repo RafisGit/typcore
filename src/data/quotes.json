@@ -1,0 +1,218 @@
+[
+  {
+    "id": "q-short-01",
+    "text": "Simplicity is prerequisite for reliability.",
+    "author": "Edsger W. Dijkstra",
+    "length": "short"
+  },
+  {
+    "id": "q-short-02",
+    "text": "Make it work, make it right, make it fast.",
+    "author": "Kent Beck",
+    "length": "short"
+  },
+  {
+    "id": "q-short-03",
+    "text": "First, solve the problem. Then, write the code.",
+    "author": "John Johnson",
+    "length": "short"
+  },
+  {
+    "id": "q-short-04",
+    "text": "Code is like humor. When you have to explain it, it is bad.",
+    "author": "Cory House",
+    "length": "short"
+  },
+  {
+    "id": "q-short-05",
+    "text": "Talk is cheap. Show me the code.",
+    "author": "Linus Torvalds",
+    "length": "short"
+  },
+  {
+    "id": "q-short-06",
+    "text": "Premature optimization is the root of all evil.",
+    "author": "Donald Knuth",
+    "length": "short"
+  },
+  {
+    "id": "q-short-07",
+    "text": "Not all those who wander are lost.",
+    "author": "J.R.R. Tolkien",
+    "length": "short"
+  },
+  {
+    "id": "q-short-08",
+    "text": "So we beat on, boats against the current, borne back ceaselessly into the past.",
+    "author": "F. Scott Fitzgerald",
+    "length": "short"
+  },
+  {
+    "id": "q-short-09",
+    "text": "It is only with the heart that one can see rightly; what is essential is invisible to the eye.",
+    "author": "Antoine de Saint-Exupery",
+    "length": "short"
+  },
+  {
+    "id": "q-short-10",
+    "text": "Truth can only be found in one place: the code.",
+    "author": "Robert C. Martin",
+    "length": "short"
+  },
+  {
+    "id": "q-short-11",
+    "text": "Fix the cause, not the symptom.",
+    "author": "Steve Maguire",
+    "length": "short"
+  },
+  {
+    "id": "q-short-12",
+    "text": "Stay hungry, stay foolish.",
+    "author": "Stewart Brand",
+    "length": "short"
+  },
+  {
+    "id": "q-med-01",
+    "text": "Programs must be written for people to read, and only incidentally for machines to execute.",
+    "author": "Harold Abelson",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-02",
+    "text": "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.",
+    "author": "Martin Fowler",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-03",
+    "text": "Simplicity is about subtracting the obvious and adding the meaningful.",
+    "author": "John Maeda",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-04",
+    "text": "The most disastrous thing that you can ever learn is your first programming language.",
+    "author": "Alan Kay",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-05",
+    "text": "Controlling complexity is the essence of computer programming.",
+    "author": "Brian Kernighan",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-06",
+    "text": "Perfection is achieved, not when there is nothing more to add, but when there is nothing left to take away.",
+    "author": "Antoine de Saint-Exupery",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-07",
+    "text": "Debugging is twice as hard as writing the code in the first place. Therefore, if you write the code as cleverly as possible, you are, by definition, not smart enough to debug it.",
+    "author": "Brian Kernighan",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-08",
+    "text": "There are two ways of constructing a software design: one way is to make it so simple that there are obviously no deficiencies, and the other way is to make it so complicated that there are no obvious deficiencies.",
+    "author": "C.A.R. Hoare",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-09",
+    "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+    "author": "Jane Austen",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-10",
+    "text": "All happy families are alike; each unhappy family is unhappy in its own way.",
+    "author": "Leo Tolstoy",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-11",
+    "text": "The only way to learn a new programming language is by writing programs in it.",
+    "author": "Dennis Ritchie",
+    "length": "medium"
+  },
+  {
+    "id": "q-med-12",
+    "text": "Give someone a program, you frustrate them for a day; teach them how to program, you frustrate them for a lifetime.",
+    "author": "David Leinweber",
+    "length": "medium"
+  },
+  {
+    "id": "q-long-01",
+    "text": "It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, it was the season of Light, it was the season of Darkness, it was the spring of hope, it was the winter of despair.",
+    "author": "Charles Dickens",
+    "length": "long"
+  },
+  {
+    "id": "q-long-02",
+    "text": "Bad programmers worry about the code. Good programmers worry about data structures and their relationships. When you design clean data structures first, the algorithms become obvious and the edge cases fall away naturally.",
+    "author": "Linus Torvalds",
+    "length": "long"
+  },
+  {
+    "id": "q-long-03",
+    "text": "In the beginning the Universe was created. This has made a lot of people very angry and been widely regarded as a bad move. Many races believe that it was created by some sort of God, though the Jatravartid people of Viltvodle VI believe that the entire Universe was in fact sneezed out of the nose of a being called the Great Green Arkleseizure.",
+    "author": "Douglas Adams",
+    "length": "long"
+  },
+  {
+    "id": "q-long-04",
+    "text": "Computer science is no more about computers than astronomy is about telescopes. When we stop obsessing over individual tools and instead study clarity of thought, composition, and abstraction, we unlock systems that endure across decades of hardware change.",
+    "author": "Edsger W. Dijkstra",
+    "length": "long"
+  },
+  {
+    "id": "q-long-05",
+    "text": "Call me Ishmael. Some years ago, never mind how long precisely, having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world. It is a way I have of driving off the spleen and regulating the circulation.",
+    "author": "Herman Melville",
+    "length": "long"
+  },
+  {
+    "id": "q-long-06",
+    "text": "Two roads diverged in a yellow wood, and sorry I could not travel both and be one traveler, long I stood and looked down one as far as I could to where it bent in the undergrowth; then took the other, as just as fair, and having perhaps the better claim, because it was grassy and wanted wear.",
+    "author": "Robert Frost",
+    "length": "long"
+  },
+  {
+    "id": "q-long-07",
+    "text": "Measuring programming progress by lines of code is like measuring aircraft building progress by weight. A clean, concise module that removes unnecessary state and clarifies intent is worth far more than pages of defensive boilerplate.",
+    "author": "Bill Gates",
+    "length": "long"
+  },
+  {
+    "id": "q-long-08",
+    "text": "I must not fear. Fear is the mind-killer. Fear is the little-death that brings total obliteration. I will face my fear. I will permit it to pass over me and through me. And when it has gone past I will turn the inner eye to see its path. Where the fear has gone there will be nothing. Only I will remain.",
+    "author": "Frank Herbert",
+    "length": "long"
+  },
+  {
+    "id": "q-long-09",
+    "text": "The most important property of a program is whether it accomplishes the intention of its user. Speed, elegance, and clever idioms matter only insofar as they serve correctness, legibility, and long-term maintainability for everyone who touches the codebase next.",
+    "author": "C.A.R. Hoare",
+    "length": "long"
+  },
+  {
+    "id": "q-long-10",
+    "text": "You can never understand everything. But, you should push yourself to understand the system. Read the error messages carefully, trace the data flow from input to state, and verify every assumption with small reproducible tests.",
+    "author": "Ryan Dahl",
+    "length": "long"
+  },
+  {
+    "id": "q-long-11",
+    "text": "Once upon a midnight dreary, while I pondered, weak and weary, over many a quaint and curious volume of forgotten lore, while I nodded, nearly napping, suddenly there came a tapping, as of some one gently rapping, rapping at my chamber door.",
+    "author": "Edgar Allan Poe",
+    "length": "long"
+  },
+  {
+    "id": "q-long-12",
+    "text": "Beware of bugs in the above code; I have only proved it correct, not tried it. Formal reasoning gives us confidence in structure, while empirical execution and careful edge-case testing keep us honest about reality.",
+    "author": "Donald Knuth",
+    "length": "long"
+  }
+]
