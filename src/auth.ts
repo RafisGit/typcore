@@ -13,6 +13,7 @@ export interface AuthUserSummary {
   username: string;
   email: string | null;
   avatarUrl: string | null;
+  bestWpm?: number;
 }
 
 export interface ConfiguredOAuthProviders {
@@ -200,11 +201,35 @@ export async function getSafeSessionUser(): Promise<AuthUserSummary | null> {
   try {
     const session = await auth();
     if (!session?.user?.id) return null;
+
+    let bestWpm = 0;
+    if (isDatabaseConfigured()) {
+      try {
+        const [pbAgg, resultAgg] = await Promise.all([
+          prisma.personalBest.aggregate({
+            where: { userId: session.user.id },
+            _max: { bestWpm: true },
+          }),
+          prisma.testResult.aggregate({
+            where: { userId: session.user.id },
+            _max: { wpm: true },
+          }),
+        ]);
+        bestWpm = Math.max(
+          pbAgg._max.bestWpm ?? 0,
+          resultAgg._max.wpm ?? 0
+        );
+      } catch {
+        bestWpm = 0;
+      }
+    }
+
     return {
       id: session.user.id,
       username: session.user.username || session.user.name || "typist",
       email: session.user.email ?? null,
       avatarUrl: session.user.image ?? null,
+      bestWpm,
     };
   } catch {
     return null;

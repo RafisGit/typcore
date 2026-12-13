@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import type { ProfileDashboardData } from "@/lib/results-service";
 import { ProfileChart } from "./ProfileChart";
+import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { UserAvatar } from "./UserAvatar";
 
@@ -38,6 +39,11 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
   const [data, setData] = useState<ProfileDashboardData>(initialData);
   const [isLoadingPage, setIsLoadingPage] = useState<boolean>(false);
   const [pageError, setPageError] = useState<string | null>(null);
+  const { syncAccountBestWpm } = useTheme();
+
+  useEffect(() => {
+    syncAccountBestWpm(data.stats.bestOverallWpm);
+  }, [data.stats.bestOverallWpm, syncAccountBestWpm]);
 
   const loadPage = async (targetPage: number) => {
     if (

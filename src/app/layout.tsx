@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import {
+  BEST_WPM_STORAGE_KEY,
   DEFAULT_THEME_ID,
+  THEME_MILESTONE_MAP,
   THEME_STORAGE_KEY,
-  VALID_THEME_IDS,
 } from "@/lib/themes";
 import "./globals.css";
 
@@ -47,14 +48,16 @@ export const metadata: Metadata = {
   },
 };
 
-const VALID_THEME_JSON = JSON.stringify(VALID_THEME_IDS);
+const THEME_MAP_JSON = JSON.stringify(THEME_MILESTONE_MAP);
 const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY
 )});var id=raw==="serika-dark"?${JSON.stringify(
   DEFAULT_THEME_ID
-)}:raw;var resolved=(id&&${VALID_THEME_JSON}.indexOf(id)!==-1)?id:${JSON.stringify(
+)}:raw;var best=Number(localStorage.getItem(${JSON.stringify(
+  BEST_WPM_STORAGE_KEY
+)})||"0");if(!isFinite(best)||best<0)best=0;var themes=${THEME_MAP_JSON};var resolved=${JSON.stringify(
   DEFAULT_THEME_ID
-)};document.documentElement.dataset.theme=resolved;}catch(e){document.documentElement.dataset.theme=${JSON.stringify(
+)};for(var i=0;i<themes.length;i++){if(themes[i].id===id&&best>=themes[i].requiredWpm){resolved=themes[i].id;break;}}document.documentElement.dataset.theme=resolved;}catch(e){document.documentElement.dataset.theme=${JSON.stringify(
   DEFAULT_THEME_ID
 )};}})();`;
 
@@ -69,7 +72,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-bg-main text-text-active transition-colors duration-200 font-sans selection:bg-accent/25 selection:text-accent">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-bg-main text-text-active transition-colors duration-200 font-sans selection:bg-accent/25 selection:text-accent"
+      >
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

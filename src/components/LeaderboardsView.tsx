@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LEADERBOARD_TABS,
   type LeaderboardPayload,
   type LeaderboardTab,
 } from "@/lib/leaderboards-service";
+import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { UserAvatar } from "./UserAvatar";
 
@@ -14,6 +15,7 @@ interface LeaderboardsViewProps {
   initialData: LeaderboardPayload;
   isSignedIn: boolean;
   databaseConfigured: boolean;
+  userBestWpm?: number;
 }
 
 function RankBadge({ rank }: { rank: number }) {
@@ -72,11 +74,17 @@ export function LeaderboardsView({
   initialData,
   isSignedIn,
   databaseConfigured,
+  userBestWpm = 0,
 }: LeaderboardsViewProps) {
   const [data, setData] = useState<LeaderboardPayload>(initialData);
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initialData.tab);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { syncAccountBestWpm } = useTheme();
+
+  useEffect(() => {
+    syncAccountBestWpm(userBestWpm);
+  }, [syncAccountBestWpm, userBestWpm]);
 
   const handleSelectTab = async (tab: LeaderboardTab) => {
     if (tab === activeTab || isLoading) return;

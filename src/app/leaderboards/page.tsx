@@ -45,6 +45,7 @@ async function LeaderboardsLoader() {
       initialData={initialData}
       isSignedIn={Boolean(sessionUser)}
       databaseConfigured={dbReady}
+      userBestWpm={sessionUser?.bestWpm ?? 0}
     />
   );
 }

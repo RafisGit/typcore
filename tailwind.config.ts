@@ -18,6 +18,9 @@ const config: Config = {
         "error-extra": "var(--color-error-extra)",
         "theme-border": "var(--color-border)",
       },
+      boxShadow: {
+        "accent-glow": "var(--glow-accent)",
+      },
       fontFamily: {
         sans: ["var(--font-geist-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-jetbrains-mono)", "ui-monospace", "SFMono-Regular", "monospace"],

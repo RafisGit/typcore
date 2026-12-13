@@ -4,17 +4,18 @@
 :root,
 [data-theme="monkeytype"] {
   --bg-main: #1e1e24;
-  --bg-card: #2c2b30;
-  --bg-card-alt: #1a1a1f;
+  --bg-card: #1a1a1f;
+  --bg-card-alt: #2c2b30;
   --color-accent: #e2b714;
   --color-secondary: #e2b714;
   --color-caret: #e2b714;
   --color-text-typed: #d1d0c5;
-  --color-text-active: #d1d0c5;
   --color-text-untyped: #646669;
+  --color-text-active: #d1d0c5;
   --color-error: #ca4754;
   --color-error-extra: #8f2f39;
-  --color-border: rgba(209, 208, 197, 0.1);
+  --color-border: #2c2b30;
+  --glow-accent: none;
 
   /* Compatibility aliases */
   --bg-color: var(--bg-main);
@@ -30,32 +31,98 @@
 
 [data-theme="evergreen"] {
   --bg-main: #121b16;
-  --bg-card: #1c2e25;
-  --bg-card-alt: #17241e;
+  --bg-card: #17241e;
+  --bg-card-alt: #1c2e25;
   --color-accent: #2dd4bf;
   --color-secondary: #e29578;
   --color-caret: #2dd4bf;
   --color-text-typed: #4ade80;
-  --color-text-active: #f0ead6;
   --color-text-untyped: #52796f;
+  --color-text-active: #f0ead6;
   --color-error: #ef4444;
   --color-error-extra: #991b1b;
-  --color-border: rgba(240, 234, 214, 0.12);
+  --color-border: #1c2e25;
+  --glow-accent: none;
 }
 
 [data-theme="amber"] {
   --bg-main: #16120e;
-  --bg-card: #261e17;
-  --bg-card-alt: #1e1712;
+  --bg-card: #1e1712;
+  --bg-card-alt: #261e17;
   --color-accent: #f59e0b;
   --color-secondary: #ea580c;
   --color-caret: #f59e0b;
   --color-text-typed: #ea580c;
-  --color-text-active: #fde68a;
   --color-text-untyped: #6b5542;
+  --color-text-active: #fde68a;
   --color-error: #dc2626;
   --color-error-extra: #991b1b;
-  --color-border: rgba(253, 230, 138, 0.12);
+  --color-border: #261e17;
+  --glow-accent: none;
+}
+
+[data-theme="nebula"] {
+  --bg-main: #0b051d;
+  --bg-card: #12092b;
+  --bg-card-alt: #1f0d3d;
+  --color-accent: #d946ef;
+  --color-secondary: #06b6d4;
+  --color-caret: #06b6d4;
+  --color-text-typed: #a855f7;
+  --color-text-untyped: #4a3e68;
+  --color-text-active: #fdf4ff;
+  --color-error: #ff4499;
+  --color-error-extra: #be185d;
+  --color-border: #1f0d3d;
+  --glow-accent: 0 0 12px rgba(217, 70, 239, 0.4);
+}
+
+[data-theme="abyss"] {
+  --bg-main: #030f14;
+  --bg-card: #061922;
+  --bg-card-alt: #091f28;
+  --color-accent: #00ffff;
+  --color-secondary: #38bdf8;
+  --color-caret: #00ffff;
+  --color-text-typed: #10b981;
+  --color-text-untyped: #1b3c48;
+  --color-text-active: #38bdf8;
+  --color-error: #ff3366;
+  --color-error-extra: #be123c;
+  --color-border: #091f28;
+  --glow-accent: 0 0 12px rgba(0, 255, 255, 0.4);
+}
+
+[data-theme="royal-gold"] {
+  --bg-main: #0c0906;
+  --bg-card: #15100b;
+  --bg-card-alt: #1e160f;
+  --color-accent: #eab308;
+  --color-secondary: #f59e0b;
+  --color-caret: #f59e0b;
+  --color-text-typed: #eab308;
+  --color-text-untyped: #574635;
+  --color-text-active: #fef08a;
+  --color-error: #ff4444;
+  --color-error-extra: #991b1b;
+  --color-border: #1e160f;
+  --glow-accent: 0 0 12px rgba(234, 179, 8, 0.4);
+}
+
+[data-theme="supernova"] {
+  --bg-main: #070102;
+  --bg-card: #120406;
+  --bg-card-alt: #220508;
+  --color-accent: #ff003c;
+  --color-secondary: #f97316;
+  --color-caret: #f97316;
+  --color-text-typed: #ff003c;
+  --color-text-untyped: #4e181d;
+  --color-text-active: #ffffff;
+  --color-error: #ff4444;
+  --color-error-extra: #991b1b;
+  --color-border: #220508;
+  --glow-accent: 0 0 16px rgba(255, 0, 60, 0.5);
 }
 
 @theme inline {
@@ -66,10 +133,11 @@
 }
 
 html,
-body {
+body,
+body[data-theme] {
   background-color: var(--bg-main);
   color: var(--color-text-active);
-  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease;
 }
 
 /* Character state colors driven directly by data attributes for zero-re-render keystrokes */
@@ -107,12 +175,32 @@ body {
   box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--color-error) 75%, transparent);
 }
 
-/* Smooth gliding caret with 70ms ease-out motion and theme transition */
+/* Smooth gliding caret with 70ms ease-out motion, theme transition, and milestone glow */
 .caret-gliding {
   background-color: var(--color-caret);
+  box-shadow: var(--glow-accent);
   margin-left: -1px;
-  transition: transform 70ms ease-out, background-color 200ms ease;
+  transition: transform 70ms ease-out, background-color 220ms ease, box-shadow 220ms ease;
   will-change: transform;
+}
+
+.accent-glow {
+  box-shadow: var(--glow-accent);
+}
+
+@keyframes milestonePop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-milestone-pop {
+  animation: milestonePop 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes caret-pulse {

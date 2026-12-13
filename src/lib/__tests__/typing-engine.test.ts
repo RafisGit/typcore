@@ -2,7 +2,17 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { TOP_200_WORDS, generateWords, parseCustomText } from "../words.ts";
 import { QUOTES, getRandomQuote, quoteToWords } from "../quotes.ts";
-import { THEMES, getThemeById } from "../themes.ts";
+import {
+  DEFAULT_THEME_ID,
+  FREE_THEMES,
+  MILESTONE_THEMES,
+  THEMES,
+  getNewlyUnlockedThemes,
+  getThemeById,
+  getUnlockedThemeIds,
+  isThemeUnlocked,
+  resolveAllowedThemeId,
+} from "../themes.ts";
 import {
   HIDDEN_INPUT_SENTINEL,
   classifyBeforeInput,
@@ -503,26 +513,65 @@ describe("3-line viewport scroll & breakpoint alignment", () => {
 });
 
 describe("themes", () => {
-  it("provides Monkeytype, Nordic Evergreen, and Retro Amber themes with complete tokens", () => {
-    assert.equal(THEMES.length, 3);
+  it("defines 3 free themes and 4 milestone reward themes with complete CSS tokens", () => {
+    assert.equal(THEMES.length, 7);
+    assert.equal(FREE_THEMES.length, 3);
+    assert.equal(MILESTONE_THEMES.length, 4);
     assert.deepEqual(
       THEMES.map((t) => t.id),
-      ["monkeytype", "evergreen", "amber"]
+      [
+        "monkeytype",
+        "evergreen",
+        "amber",
+        "nebula",
+        "abyss",
+        "royal-gold",
+        "supernova",
+      ]
+    );
+    assert.deepEqual(
+      MILESTONE_THEMES.map((t) => [t.id, t.requiredWpm]),
+      [
+        ["nebula", 40],
+        ["abyss", 60],
+        ["royal-gold", 80],
+        ["supernova", 100],
+      ]
     );
     for (const theme of THEMES) {
       assert.ok(theme.colors.bgMain.startsWith("#"));
       assert.ok(theme.colors.bgCard.startsWith("#"));
-      assert.ok(theme.colors.bgCardAlt.startsWith("#"));
       assert.ok(theme.colors.accent.startsWith("#"));
-      assert.ok(theme.colors.secondary.startsWith("#"));
       assert.ok(theme.colors.caret.startsWith("#"));
       assert.ok(theme.colors.textTyped.startsWith("#"));
       assert.ok(theme.colors.textActive.startsWith("#"));
       assert.ok(theme.colors.textUntyped.startsWith("#"));
       assert.ok(theme.colors.error.startsWith("#"));
-      assert.ok(theme.colors.border.length > 0);
+      assert.ok(theme.colors.border.startsWith("#"));
+      assert.ok(theme.colors.glowAccent.length > 0);
     }
     assert.equal(getThemeById("serika-dark").id, "monkeytype");
-    assert.equal(getThemeById("non-existent").id, THEMES[0].id);
+    assert.equal(getThemeById("non-existent").id, DEFAULT_THEME_ID);
+  });
+
+  it("enforces milestone WPM unlock thresholds and guards locked selections", () => {
+    assert.deepEqual(getUnlockedThemeIds(0), ["monkeytype", "evergreen", "amber"]);
+    assert.deepEqual(getUnlockedThemeIds(39), ["monkeytype", "evergreen", "amber"]);
+    assert.equal(isThemeUnlocked("nebula", 39), false);
+    assert.equal(resolveAllowedThemeId("nebula", 39), DEFAULT_THEME_ID);
+
+    assert.equal(isThemeUnlocked("nebula", 40), true);
+    assert.equal(resolveAllowedThemeId("nebula", 40), "nebula");
+    assert.equal(isThemeUnlocked("abyss", 59), false);
+    assert.equal(isThemeUnlocked("abyss", 60), true);
+    assert.equal(isThemeUnlocked("royal-gold", 80), true);
+    assert.equal(isThemeUnlocked("supernova", 99), false);
+    assert.equal(isThemeUnlocked("supernova", 100), true);
+
+    assert.deepEqual(
+      getNewlyUnlockedThemes(35, 65).map((t) => t.id),
+      ["nebula", "abyss"]
+    );
+    assert.deepEqual(getNewlyUnlockedThemes(65, 62), []);
   });
 });

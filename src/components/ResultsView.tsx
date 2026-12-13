@@ -289,7 +289,7 @@ export function ResultsView({
               {saveStatus.status === "saved" && (
                 <>
                   {saveStatus.isNewPersonalBest ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 font-semibold text-accent">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 font-semibold text-accent shadow-accent-glow">
                       ★ new personal best!
                     </span>
                   ) : (

@@ -60,6 +60,7 @@ import { HeaderUserMenu } from "./AuthButtons";
 import { CustomTextModal } from "./CustomTextModal";
 import { ModeBar } from "./ModeBar";
 import { ResultsView, type ResultSaveStatus } from "./ResultsView";
+import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
 type TestStatus = "idle" | "running" | "finished";
@@ -276,6 +277,12 @@ export function TypingTest({
     soundEngine.getMutedSnapshot,
     soundEngine.getServerMutedSnapshot
   );
+
+  const { syncAccountBestWpm, recordCompletedTestWpm } = useTheme();
+
+  useEffect(() => {
+    syncAccountBestWpm(sessionUser?.bestWpm);
+  }, [sessionUser?.bestWpm, syncAccountBestWpm]);
 
   // Active typing state lives inside refs so keystrokes never trigger full-page React re-renders.
   const rootRef = useRef<HTMLDivElement>(null);
@@ -606,13 +613,14 @@ export function TypingTest({
         isNewPersonalBest: data.isNewPersonalBest,
         previousBestWpm: data.previousBestWpm,
       });
+      syncAccountBestWpm(payload.wpm);
     } catch {
       setSaveStatus({
         status: "error",
         errorMessage: "Network error while saving score.",
       });
     }
-  }, []);
+  }, [syncAccountBestWpm]);
 
   const requestServerTestToken = useCallback(
     async (
@@ -715,6 +723,7 @@ export function TypingTest({
 
       setStatus("finished");
       setResult(finalResult);
+      recordCompletedTestWpm(finalResult.netWpm);
 
       if (sessionUser) {
         setSaveStatus({ status: "saving" });
@@ -744,6 +753,7 @@ export function TypingTest({
     [
       flushTelemetryThrough,
       persistResultPayload,
+      recordCompletedTestWpm,
       sessionUser,
       setFocusMode,
       stopTimerLoop,
