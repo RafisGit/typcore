@@ -176,11 +176,15 @@ export function getKeySpecForChar(char: string): KeyboardKeySpec | null {
   return CHAR_TO_KEY_SPEC.get(char.toLowerCase()) ?? null;
 }
 
+export type KeyRowZone = "top" | "home" | "bottom" | "space" | "backspace";
+
 export interface FingerInstruction {
   char: string;
   keyLabel: string;
   finger: FingerId;
   fingerLabel: string;
+  hand: "left" | "right" | "both";
+  row: KeyRowZone;
   instruction: string;
   isAnchor: boolean;
   isReach: boolean;
@@ -193,13 +197,15 @@ export function getFingerInstruction(
     return null;
   }
 
-  if (char === "Backspace") {
+  if (char === "Backspace" || char.toLowerCase() === "backspace") {
     const meta = FINGER_METADATA["right-pinky"];
     return {
       char: "Backspace",
       keyLabel: "Backspace",
       finger: "right-pinky",
       fingerLabel: meta.label,
+      hand: "right",
+      row: "backspace",
       instruction: "Use Right Pinky for Backspace",
       isAnchor: false,
       isReach: false,
@@ -217,6 +223,8 @@ export function getFingerInstruction(
     keyLabel: displayKey,
     finger: spec.finger,
     fingerLabel: meta.label,
+    hand: meta.hand,
+    row: spec.row,
     instruction: `Use ${meta.label} Finger for ${displayKey}`.replace(
       "Either Thumb Finger",
       "Either Thumb"

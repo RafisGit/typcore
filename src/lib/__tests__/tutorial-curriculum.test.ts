@@ -252,23 +252,40 @@ describe("tutorial 12-lesson curriculum & strict content generators", () => {
 
     const fInst = getFingerInstruction("f");
     assert.equal(fInst?.finger, "left-index");
+    assert.equal(fInst?.hand, "left");
+    assert.equal(fInst?.row, "home");
     assert.equal(fInst?.isAnchor, true);
     assert.match(fInst?.instruction ?? "", /Left Index Finger for F/);
 
     const jInst = getFingerInstruction("J");
     assert.equal(jInst?.finger, "right-index");
+    assert.equal(jInst?.hand, "right");
+    assert.equal(jInst?.row, "home");
     assert.equal(jInst?.isAnchor, true);
 
     assert.equal(getFingerInstruction("g")?.isReach, true);
+    assert.equal(getFingerInstruction("t")?.row, "top");
     assert.equal(getFingerInstruction("t")?.isReach, true);
     assert.equal(getFingerInstruction("h")?.isReach, true);
     assert.equal(getFingerInstruction("y")?.isReach, true);
     assert.equal(getFingerInstruction("b")?.finger, "left-index");
+    assert.equal(getFingerInstruction("b")?.row, "bottom");
     assert.equal(getFingerInstruction("n")?.finger, "right-index");
+    assert.equal(getFingerInstruction("n")?.row, "bottom");
     assert.equal(getFingerInstruction(";")?.finger, "right-pinky");
     assert.equal(getFingerInstruction(",")?.finger, "right-middle");
     assert.equal(getFingerInstruction(".")?.finger, "right-ring");
-    assert.equal(getFingerInstruction(" ")?.finger, "thumbs");
+
+    const spaceInst = getFingerInstruction(" ");
+    assert.equal(spaceInst?.finger, "thumbs");
+    assert.equal(spaceInst?.hand, "both");
+    assert.equal(spaceInst?.row, "space");
+
+    const bkspInst = getFingerInstruction("Backspace");
+    assert.equal(bkspInst?.finger, "right-pinky");
+    assert.equal(bkspInst?.hand, "right");
+    assert.equal(bkspInst?.row, "backspace");
+
     assert.equal(getKeySpecForChar("z")?.finger, "left-pinky");
     assert.equal(getKeySpecForChar("p")?.finger, "right-pinky");
   });
