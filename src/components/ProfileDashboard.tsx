@@ -113,6 +113,12 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
         <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs sm:gap-3">
           <ThemeSwitcher placement="header" />
           <Link
+            href="/learn"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
+          >
+            learn
+          </Link>
+          <Link
             href="/leaderboards"
             className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
           >

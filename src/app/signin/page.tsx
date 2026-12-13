@@ -67,7 +67,15 @@ export default function SignInPage() {
           </span>
         </Link>
 
-        <ThemeSwitcher placement="header" />
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs sm:gap-3">
+          <ThemeSwitcher placement="header" />
+          <Link
+            href="/learn"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
+          >
+            learn
+          </Link>
+        </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center py-10">

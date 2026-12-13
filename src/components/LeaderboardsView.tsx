@@ -146,6 +146,12 @@ export function LeaderboardsView({
             &larr; typing test
           </Link>
           <Link
+            href="/learn"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
+          >
+            learn
+          </Link>
+          <Link
             href="/profile"
             className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active"
           >

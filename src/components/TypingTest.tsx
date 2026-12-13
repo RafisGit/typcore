@@ -1723,6 +1723,15 @@ export function TypingTest({
           </button>
 
           <Link
+            href="/learn"
+            tabIndex={-1}
+            data-testid="nav-learn-link"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
+          >
+            learn
+          </Link>
+
+          <Link
             href="/leaderboards"
             tabIndex={-1}
             className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
