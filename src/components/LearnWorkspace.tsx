@@ -8,7 +8,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { AuthUserSummary, ConfiguredOAuthProviders } from "@/auth";
 import {
@@ -54,6 +53,7 @@ import {
   FingerKeyboardGuide,
   type PressedKeyFlash,
 } from "./FingerKeyboardGuide";
+import { SoundSwitcher } from "./SoundSwitcher";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
@@ -140,12 +140,6 @@ export function LearnWorkspace({
   oauthProviders = { github: false, google: false },
   initialServerProgress = null,
 }: LearnWorkspaceProps) {
-  const isMuted = useSyncExternalStore(
-    soundEngine.subscribeMuted,
-    soundEngine.getMutedSnapshot,
-    soundEngine.getServerMutedSnapshot
-  );
-
   const { syncAccountBestWpm } = useTheme();
   useEffect(() => {
     syncAccountBestWpm(sessionUser?.bestWpm);
@@ -511,6 +505,7 @@ export function LearnWorkspace({
 
     setNextChar(null);
     setStatus("finished");
+    soundEngine.play("complete");
     setLessonOutcome({
       result: finalResult,
       passed,
@@ -698,6 +693,16 @@ export function LearnWorkspace({
       } else if (action.type === "space" && didMutate) {
         triggerKeyFlash(" ", false);
         soundEngine.play("space");
+        if (
+          !outcome.completedTest &&
+          getTutorialLesson(activeLessonIdRef.current).kind === "keys" &&
+          engine.currentWordIndex > 0
+        ) {
+          const prevIdx = engine.currentWordIndex - 1;
+          if (engine.typedWords[prevIdx] === engine.words[prevIdx]) {
+            soundEngine.play("cycle");
+          }
+        }
       } else if (action.type === "backspace" && didMutate) {
         triggerKeyFlash("Backspace", false);
         soundEngine.play("click");
@@ -1009,24 +1014,7 @@ export function LearnWorkspace({
 
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-text-untyped sm:gap-3">
           <ThemeSwitcher onThemeApplied={focusInput} placement="header" />
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={isMuted ? "Unmute keyboard sounds" : "Mute keyboard sounds"}
-            aria-pressed={!isMuted}
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => {
-              soundEngine.setMuted(!isMuted, true);
-              focusInput();
-            }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer ${
-              isMuted
-                ? "text-text-untyped hover:bg-bg-card hover:text-text-active"
-                : "text-text-active hover:bg-bg-card"
-            }`}
-          >
-            <span>{isMuted ? "muted" : "sound"}</span>
-          </button>
+          <SoundSwitcher onSoundChanged={focusInput} />
           <Link
             href="/"
             className="rounded-lg border border-theme-border bg-bg-card px-2.5 py-1.5 text-text-active transition-colors hover:border-accent/50 hover:text-accent"

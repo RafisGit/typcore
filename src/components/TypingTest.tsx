@@ -8,7 +8,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { AuthUserSummary, ConfiguredOAuthProviders } from "@/auth";
 import {
@@ -60,6 +59,7 @@ import { HeaderUserMenu } from "./AuthButtons";
 import { CustomTextModal } from "./CustomTextModal";
 import { ModeBar } from "./ModeBar";
 import { ResultsView, type ResultSaveStatus } from "./ResultsView";
+import { SoundSwitcher } from "./SoundSwitcher";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 
@@ -271,12 +271,6 @@ export function TypingTest({
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
   const [customTextDraft, setCustomTextDraft] =
     useState<string>(DEFAULT_CUSTOM_TEXT);
-
-  const isMuted = useSyncExternalStore(
-    soundEngine.subscribeMuted,
-    soundEngine.getMutedSnapshot,
-    soundEngine.getServerMutedSnapshot
-  );
 
   const { syncAccountBestWpm, recordCompletedTestWpm } = useTheme();
 
@@ -723,6 +717,7 @@ export function TypingTest({
 
       setStatus("finished");
       setResult(finalResult);
+      soundEngine.play("complete");
       recordCompletedTestWpm(finalResult.netWpm);
 
       if (sessionUser) {
@@ -1632,11 +1627,6 @@ export function TypingTest({
     })();
   }, [persistResultPayload, result, sessionUser, toSavePayload]);
 
-  const toggleSound = useCallback(() => {
-    soundEngine.setMuted(!isMuted, true);
-    focusInput();
-  }, [focusInput, isMuted]);
-
   return (
     <div
       ref={rootRef}
@@ -1670,57 +1660,7 @@ export function TypingTest({
             {getHeaderBadgeText(config)}
           </span>
           <ThemeSwitcher onThemeApplied={focusInput} placement="header" />
-          <button
-            type="button"
-            tabIndex={-1}
-            data-testid="sound-toggle"
-            aria-label={isMuted ? "Unmute keyboard sounds" : "Mute keyboard sounds"}
-            aria-pressed={!isMuted}
-            title={isMuted ? "Unmute key sounds" : "Mute key sounds"}
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={toggleSound}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer ${
-              isMuted
-                ? "text-text-untyped hover:bg-bg-card hover:text-text-active"
-                : "text-text-active hover:bg-bg-card"
-            }`}
-          >
-            {isMuted ? (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                className="h-4 w-4"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              >
-                <path
-                  d="M2.5 6.25v3.5h2.4l3.35 2.75V3.5L4.9 6.25H2.5Z"
-                  strokeLinejoin="round"
-                />
-                <path d="m11.2 6 2.8 4M14 6l-2.8 4" strokeLinecap="round" />
-              </svg>
-            ) : (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 16 16"
-                fill="none"
-                className="h-4 w-4 text-accent"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              >
-                <path
-                  d="M2.5 6.25v3.5h2.4l3.35 2.75V3.5L4.9 6.25H2.5Z"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M10.75 5.75a3.2 3.2 0 0 1 0 4.5M12.6 4.1a5.6 5.6 0 0 1 0 7.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-            <span className="hidden sm:inline">{isMuted ? "muted" : "sound"}</span>
-          </button>
+          <SoundSwitcher onSoundChanged={focusInput} />
 
           <Link
             href="/learn"
