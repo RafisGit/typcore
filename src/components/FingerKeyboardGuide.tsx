@@ -1,6 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import {
+  forwardRef,
+  memo,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   FINGER_METADATA,
   QWERTY_KEYBOARD_ROWS,
@@ -30,7 +38,7 @@ function getRowIndentClass(rowIndex: number): string {
   return "";
 }
 
-export function FingerKeyboardGuide({
+export const FingerKeyboardGuide = memo(function FingerKeyboardGuide({
   allowedChars,
   nextChar,
   pressedFlash,
@@ -63,6 +71,30 @@ export function FingerKeyboardGuide({
   const pressedFinger = pressedInstruction?.finger ?? null;
   const pressedHadError = Boolean(pressedFlash?.hadError);
   const flashChar = pressedFlash?.char.toLowerCase() ?? null;
+
+  // Scope target and press props per hand so idle hand SVG stays memoized
+  const leftTarget =
+    targetInstruction &&
+    (targetInstruction.hand === "left" || targetInstruction.hand === "both")
+      ? targetInstruction
+      : null;
+  const rightTarget =
+    targetInstruction &&
+    (targetInstruction.hand === "right" || targetInstruction.hand === "both")
+      ? targetInstruction
+      : null;
+  const leftPressed =
+    pressedFinger &&
+    (FINGER_METADATA[pressedFinger].hand === "left" ||
+      FINGER_METADATA[pressedFinger].hand === "both")
+      ? pressedFinger
+      : null;
+  const rightPressed =
+    pressedFinger &&
+    (FINGER_METADATA[pressedFinger].hand === "right" ||
+      FINGER_METADATA[pressedFinger].hand === "both")
+      ? pressedFinger
+      : null;
 
   return (
     <section
@@ -98,9 +130,9 @@ export function FingerKeyboardGuide({
         <div className="order-2 flex justify-center lg:order-1">
           <HandPlacementVisual
             hand="left"
-            targetInstruction={targetInstruction}
-            pressedFinger={pressedFinger}
-            pressedHadError={pressedHadError}
+            targetInstruction={leftTarget}
+            pressedFinger={leftPressed}
+            pressedHadError={leftPressed !== null && pressedHadError}
             isFinished={isFinished}
           />
         </div>
@@ -190,7 +222,7 @@ export function FingerKeyboardGuide({
           ))}
 
           {/* Spacebar */}
-          <div className="mt-0.5 flex w-full max-w-[540px] items-center justify-center">
+          <div className="mt-0.5 flex w-full max-w-[536px] items-center justify-center">
             {(() => {
               const isSpaceTarget = !isFinished && normalizedNext === " ";
               const isSpaceFlash = flashChar === " ";
@@ -227,13 +259,92 @@ export function FingerKeyboardGuide({
         <div className="order-3 flex justify-center lg:order-3">
           <HandPlacementVisual
             hand="right"
-            targetInstruction={targetInstruction}
-            pressedFinger={pressedFinger}
-            pressedHadError={pressedHadError}
+            targetInstruction={rightTarget}
+            pressedFinger={rightPressed}
+            pressedHadError={rightPressed !== null && pressedHadError}
             isFinished={isFinished}
           />
         </div>
       </div>
     </section>
   );
+});
+
+export interface LiveKeyboardGuideHandle {
+  step: (
+    nextChar: string | null,
+    flash?: { char: string; hadError: boolean }
+  ) => void;
+  reset: (nextChar: string | null) => void;
 }
+
+interface LiveFingerKeyboardGuideProps {
+  allowedChars: readonly string[];
+  initialNextChar: string | null;
+  isFinished?: boolean;
+}
+
+/**
+ * Isolates keystroke-level nextChar & press flash state so LearnWorkspace,
+ * the 12-lesson stepper, and word nodes avoid per-keystroke React re-renders.
+ */
+export const LiveFingerKeyboardGuide = forwardRef<
+  LiveKeyboardGuideHandle,
+  LiveFingerKeyboardGuideProps
+>(function LiveFingerKeyboardGuide(
+  { allowedChars, initialNextChar, isFinished = false },
+  ref
+) {
+  const [nextChar, setNextChar] = useState<string | null>(initialNextChar);
+  const [pressedFlash, setPressedFlash] = useState<PressedKeyFlash | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
+  const flashSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      step(next, flash) {
+        if (next !== undefined) {
+          setNextChar(next);
+        }
+        if (flash) {
+          flashSeqRef.current += 1;
+          const seq = flashSeqRef.current;
+          setPressedFlash({ char: flash.char, hadError: flash.hadError, seq });
+          if (flashTimerRef.current !== null) {
+            window.clearTimeout(flashTimerRef.current);
+          }
+          flashTimerRef.current = window.setTimeout(() => {
+            setPressedFlash((curr) => (curr && curr.seq === seq ? null : curr));
+          }, 150);
+        }
+      },
+      reset(next) {
+        if (flashTimerRef.current !== null) {
+          window.clearTimeout(flashTimerRef.current);
+          flashTimerRef.current = null;
+        }
+        setPressedFlash(null);
+        setNextChar(next);
+      },
+    }),
+    []
+  );
+
+  return (
+    <FingerKeyboardGuide
+      allowedChars={allowedChars}
+      nextChar={nextChar}
+      pressedFlash={pressedFlash}
+      isFinished={isFinished}
+    />
+  );
+});

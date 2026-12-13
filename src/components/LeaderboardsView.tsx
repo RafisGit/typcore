@@ -6,7 +6,7 @@ import {
   LEADERBOARD_TABS,
   type LeaderboardPayload,
   type LeaderboardTab,
-} from "@/lib/leaderboards-service";
+} from "@/lib/leaderboard-meta";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { UserAvatar } from "./UserAvatar";
@@ -93,9 +93,11 @@ export function LeaderboardsView({
     setErrorMsg(null);
 
     try {
-      const res = await fetch(`/api/leaderboards?tab=${encodeURIComponent(tab)}`, {
-        cache: "no-store",
-      });
+      const publicQuery = isSignedIn ? "" : "&public=1";
+      const res = await fetch(
+        `/api/leaderboards?tab=${encodeURIComponent(tab)}${publicQuery}`,
+        isSignedIn ? { cache: "no-store" } : undefined
+      );
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }

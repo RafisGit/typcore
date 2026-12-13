@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -50,8 +51,8 @@ import {
 import { computeViewportScrollState } from "@/lib/viewport-scroll";
 import { HeaderUserMenu } from "./AuthButtons";
 import {
-  FingerKeyboardGuide,
-  type PressedKeyFlash,
+  LiveFingerKeyboardGuide,
+  type LiveKeyboardGuideHandle,
 } from "./FingerKeyboardGuide";
 import { SoundSwitcher } from "./SoundSwitcher";
 import { useTheme } from "./ThemeProvider";
@@ -168,12 +169,6 @@ export function LearnWorkspace({
 
   const [status, setStatus] = useState<LessonRunStatus>("idle");
   const [isFocused, setIsFocused] = useState<boolean>(true);
-  const [nextChar, setNextChar] = useState<string | null>(
-    () => initialWords[0]?.[0] ?? null
-  );
-  const [pressedFlash, setPressedFlash] = useState<PressedKeyFlash | null>(
-    null
-  );
   const [lessonOutcome, setLessonOutcome] = useState<{
     result: TestResult;
     passed: boolean;
@@ -188,6 +183,7 @@ export function LearnWorkspace({
   const liveProgressRef = useRef<HTMLSpanElement>(null);
   const liveWpmRef = useRef<HTMLSpanElement>(null);
   const wordRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const guideRef = useRef<LiveKeyboardGuideHandle>(null);
 
   const engineRef = useRef<TypingEngineState>(createEngineState(initialWords));
   const statusRef = useRef<LessonRunStatus>("idle");
@@ -200,8 +196,6 @@ export function LearnWorkspace({
   const scrollOffsetRef = useRef<number>(0);
   const caretIdleTimerRef = useRef<number | null>(null);
   const blurGraceTimerRef = useRef<number | null>(null);
-  const flashTimerRef = useRef<number | null>(null);
-  const flashSeqRef = useRef<number>(0);
   const isComposingRef = useRef<boolean>(false);
   const handledDeleteInBeforeInputRef = useRef<boolean>(false);
 
@@ -285,18 +279,6 @@ export function LearnWorkspace({
       caretRef.current?.classList.remove("caret-active");
       caretRef.current?.classList.add("caret-idle");
     }, 450);
-  }, []);
-
-  const triggerKeyFlash = useCallback((char: string, hadError: boolean) => {
-    flashSeqRef.current += 1;
-    const seq = flashSeqRef.current;
-    setPressedFlash({ char, hadError, seq });
-    if (flashTimerRef.current !== null) {
-      window.clearTimeout(flashTimerRef.current);
-    }
-    flashTimerRef.current = window.setTimeout(() => {
-      setPressedFlash((curr) => (curr && curr.seq === seq ? null : curr));
-    }, 150);
   }, []);
 
   const syncWordDom = useCallback((wordIdx: number) => {
@@ -503,7 +485,7 @@ export function LearnWorkspace({
     saveLocalTutorialProgress(nextState);
     void persistProgressRemote(nextState);
 
-    setNextChar(null);
+    guideRef.current?.reset(null);
     setStatus("finished");
     soundEngine.play("complete");
     setLessonOutcome({
@@ -589,7 +571,7 @@ export function LearnWorkspace({
       setLessonOutcome(null);
       setSyncNotice(null);
       setIsFocused(true);
-      setNextChar(freshWords[0]?.[0] ?? null);
+      guideRef.current?.reset(freshWords[0]?.[0] ?? null);
       setRunState((prev) => ({
         sessionId: prev.sessionId + 1,
         lessonId: lesson.id,
@@ -630,7 +612,12 @@ export function LearnWorkspace({
       saveLocalTutorialProgress(merged);
 
       if (sessionUser) {
-        void persistProgressRemote(merged);
+        const serverSerialized = initialServerProgress
+          ? JSON.stringify(serverBase)
+          : null;
+        if (serverSerialized !== JSON.stringify(merged)) {
+          void persistProgressRemote(merged);
+        }
       }
 
       if (
@@ -687,11 +674,12 @@ export function LearnWorkspace({
         totalErrorsRef.current += 1;
       }
 
+      let flashPayload: { char: string; hadError: boolean } | undefined;
       if (action.type === "char") {
-        triggerKeyFlash(action.char, outcome.hadError);
+        flashPayload = { char: action.char, hadError: outcome.hadError };
         soundEngine.play(outcome.hadError ? "error" : "click");
       } else if (action.type === "space" && didMutate) {
-        triggerKeyFlash(" ", false);
+        flashPayload = { char: " ", hadError: false };
         soundEngine.play("space");
         if (
           !outcome.completedTest &&
@@ -704,7 +692,7 @@ export function LearnWorkspace({
           }
         }
       } else if (action.type === "backspace" && didMutate) {
-        triggerKeyFlash("Backspace", false);
+        flashPayload = { char: "Backspace", hadError: false };
         soundEngine.play("click");
       }
 
@@ -732,7 +720,9 @@ export function LearnWorkspace({
               : "words";
           liveProgressRef.current.textContent = `${doneCount} / ${engine.words.length} ${unit}`;
         }
-        setNextChar(computeExpectedKey(engine));
+        guideRef.current?.step(computeExpectedKey(engine), flashPayload);
+      } else if (flashPayload) {
+        guideRef.current?.step(computeExpectedKey(engine), flashPayload);
       }
 
       if (outcome.completedTest) {
@@ -746,29 +736,26 @@ export function LearnWorkspace({
       markCaretBurst,
       startTimerLoop,
       syncWordDom,
-      triggerKeyFlash,
       updateCaretAndScroll,
     ]
   );
 
-  // Align caret after session changes, resizes, and font load
+  // Align caret & reset live counters strictly when a new session mounts/resets
   useLayoutEffect(() => {
-    if (status !== "finished") {
-      syncWordDom(0);
-      updateCaretAndScroll();
-      if (liveProgressRef.current) {
-        const unit =
-          getTutorialLesson(activeLessonIdRef.current).kind === "keys"
-            ? "cycles"
-            : "words";
-        liveProgressRef.current.textContent = `0 / ${runState.words.length} ${unit}`;
-      }
-      if (liveWpmRef.current) {
-        liveWpmRef.current.textContent = "0 wpm";
-      }
-      focusInput();
+    syncWordDom(0);
+    updateCaretAndScroll();
+    if (liveProgressRef.current) {
+      const unit =
+        getTutorialLesson(activeLessonIdRef.current).kind === "keys"
+          ? "cycles"
+          : "words";
+      liveProgressRef.current.textContent = `0 / ${runState.words.length} ${unit}`;
     }
-  }, [focusInput, runState.sessionId, runState.words.length, status, syncWordDom, updateCaretAndScroll]);
+    if (liveWpmRef.current) {
+      liveWpmRef.current.textContent = "0 wpm";
+    }
+    focusInput();
+  }, [focusInput, runState.sessionId, runState.words.length, syncWordDom, updateCaretAndScroll]);
 
   useEffect(() => {
     let cancelled = false;
@@ -828,9 +815,6 @@ export function LearnWorkspace({
       }
       if (blurGraceTimerRef.current !== null) {
         window.clearTimeout(blurGraceTimerRef.current);
-      }
-      if (flashTimerRef.current !== null) {
-        window.clearTimeout(flashTimerRef.current);
       }
     };
   }, [stopTimerLoop]);
@@ -973,6 +957,15 @@ export function LearnWorkspace({
       }
     },
     [handleEngineAction]
+  );
+
+  const allowedChars = useMemo(
+    () =>
+      getAllowedCharsForLesson(activeLesson.id, {
+        includeSemicolon: includeSemicolonL4,
+        includePunctuation: includePunctuationL10,
+      }),
+    [activeLesson.id, includePunctuationL10, includeSemicolonL4]
   );
 
   const completedCount = TUTORIAL_LESSONS.filter((l) =>
@@ -1373,13 +1366,10 @@ export function LearnWorkspace({
         </section>
 
         {/* Streamlined Hand + Keyboard Guide */}
-        <FingerKeyboardGuide
-          allowedChars={getAllowedCharsForLesson(activeLesson.id, {
-            includeSemicolon: includeSemicolonL4,
-            includePunctuation: includePunctuationL10,
-          })}
-          nextChar={nextChar}
-          pressedFlash={pressedFlash}
+        <LiveFingerKeyboardGuide
+          ref={guideRef}
+          allowedChars={allowedChars}
+          initialNextChar={runState.words[0]?.[0] ?? null}
           isFinished={status === "finished"}
         />
       </main>

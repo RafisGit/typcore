@@ -1,9 +1,10 @@
 "use client";
 
+import { memo } from "react";
 import {
   QUOTE_LENGTH_OPTIONS,
   type QuoteLengthFilter,
-} from "@/lib/quotes";
+} from "@/lib/test-config-meta";
 import {
   TIMED_OPTIONS,
   WORD_COUNT_OPTIONS,
@@ -24,7 +25,7 @@ interface ModeBarProps {
   onOpenCustomModal: () => void;
 }
 
-export function ModeBar({
+export const ModeBar = memo(function ModeBar({
   config,
   onSelectMode,
   onSelectTime,
@@ -298,4 +299,4 @@ export function ModeBar({
       )}
     </nav>
   );
-}
+});

@@ -1,11 +1,24 @@
+import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getSafeSessionUser } from "@/auth";
 import { buildRequestClientBucket, checkRateLimit } from "@/lib/rate-limit";
 import { isAllowedModeAndValue } from "@/lib/results-service";
 import { issueSignedTestSessionToken } from "@/lib/test-session";
 
-export async function POST(request: Request) {
-  const sessionUser = await getSafeSessionUser();
+function hasAuthSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some(
+    (c) =>
+      c.name.startsWith("authjs.session-token") ||
+      c.name.startsWith("__Secure-authjs.session-token") ||
+      c.name.startsWith("next-auth.session-token") ||
+      c.name.startsWith("__Secure-next-auth.session-token")
+  );
+}
+
+export async function POST(request: NextRequest) {
+  const sessionUser = hasAuthSessionCookie(request)
+    ? await getSafeSessionUser()
+    : null;
   const clientBucket = buildRequestClientBucket("tests:start", request);
 
   const checks = [checkRateLimit(clientBucket, 60, 60_000)];

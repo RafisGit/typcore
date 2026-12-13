@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 async function LearnLoader() {
   await connection();
-  const sessionUser = await getSafeSessionUser();
+  const sessionUser = await getSafeSessionUser({ includeBestWpm: true });
   const oauthProviders = getConfiguredOAuthProviders();
 
   let serverProgress: TutorialProgressState | null = null;

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import NextAuth from "next-auth";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
@@ -190,7 +191,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
 });
 
-export async function getSafeSessionUser(): Promise<AuthUserSummary | null> {
+const getCachedSession = cache(async () => auth());
+
+export interface GetSafeSessionUserOptions {
+  /** Only SSR pages rendering milestone theme unlocks need DB bestWpm lookup */
+  includeBestWpm?: boolean;
+}
+
+export async function getSafeSessionUser(
+  options: GetSafeSessionUserOptions = {}
+): Promise<AuthUserSummary | null> {
   const hasSecret = Boolean(
     process.env.AUTH_SECRET?.trim() || process.env.NEXTAUTH_SECRET?.trim()
   );
@@ -199,11 +209,11 @@ export async function getSafeSessionUser(): Promise<AuthUserSummary | null> {
   }
 
   try {
-    const session = await auth();
+    const session = await getCachedSession();
     if (!session?.user?.id) return null;
 
-    let bestWpm = 0;
-    if (isDatabaseConfigured()) {
+    let bestWpm: number | undefined;
+    if (options.includeBestWpm && isDatabaseConfigured()) {
       try {
         const [pbAgg, resultAgg] = await Promise.all([
           prisma.personalBest.aggregate({
@@ -229,7 +239,7 @@ export async function getSafeSessionUser(): Promise<AuthUserSummary | null> {
       username: session.user.username || session.user.name || "typist",
       email: session.user.email ?? null,
       avatarUrl: session.user.image ?? null,
-      bestWpm,
+      ...(bestWpm !== undefined ? { bestWpm } : {}),
     };
   } catch {
     return null;

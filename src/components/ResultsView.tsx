@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUserSummary, ConfiguredOAuthProviders } from "@/auth";
-import { renderResultShareCardBlob } from "@/lib/share-card";
 import type { TestResult } from "@/lib/typing-engine";
 import { OAuthButtons } from "./AuthButtons";
 import { ResultsChart } from "./ResultsChart";
@@ -103,6 +102,7 @@ export function ResultsView({
     setShareState("busy");
     setShareNote(null);
     try {
+      const { renderResultShareCardBlob } = await import("@/lib/share-card");
       const blob = await renderResultShareCardBlob(result);
       if (
         typeof navigator !== "undefined" &&
@@ -137,6 +137,7 @@ export function ResultsView({
     setShareState("busy");
     setShareNote(null);
     try {
+      const { renderResultShareCardBlob } = await import("@/lib/share-card");
       const blob = await renderResultShareCardBlob(result);
       triggerPngDownload(blob);
       setShareState("downloaded");

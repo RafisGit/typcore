@@ -1,33 +1,33 @@
 import {
   MIN_RANKED_DURATION_MS,
   MIN_RANKED_KEYSTROKES,
-  type KeystrokeTimingSummary,
 } from "./anti-cheat.ts";
 import type {
   CharacterBreakdown,
   TelemetrySnapshot,
-  TestConfig,
 } from "./typing-engine.ts";
 
-export type PersistedMode = "time" | "words" | "quote" | "custom";
+import {
+  getLanguageLabelForConfig,
+  getModeValueForConfig,
+  type PersistedMode,
+  type PersonalBestGridSlot,
+  type ProfileDashboardData,
+  type ProfileHistoryItem,
+  type ProfileProgressionPoint,
+  type SaveResultPayload,
+} from "./test-config-meta.ts";
 
-export interface SaveResultPayload {
-  testToken: string;
-  wordStreamHash: string;
-  mode: PersistedMode;
-  modeValue: string;
-  language: string;
-  wpm: number;
-  rawWpm: number;
-  accuracy: number;
-  consistency: number;
-  completedWords: number;
-  correctSpaces: number;
-  correctKeystrokes: number;
-  telemetry: TelemetrySnapshot[];
-  charStats: CharacterBreakdown;
-  timingSummary: KeystrokeTimingSummary;
-}
+export {
+  getLanguageLabelForConfig,
+  getModeValueForConfig,
+  type PersistedMode,
+  type PersonalBestGridSlot,
+  type ProfileDashboardData,
+  type ProfileHistoryItem,
+  type ProfileProgressionPoint,
+  type SaveResultPayload,
+};
 
 export interface PersistResultValues {
   mode: PersistedMode;
@@ -67,17 +67,6 @@ export interface StoredPersonalBestRecord {
   updatedAt: Date;
 }
 
-export interface PersonalBestGridSlot {
-  key: "15s" | "30s" | "60s" | "10w" | "25w" | "50w";
-  label: string;
-  mode: "time" | "words";
-  modeValue: "15" | "30" | "60" | "10" | "25" | "50";
-  bestWpm: number | null;
-  accuracy: number | null;
-  consistency: number | null;
-  updatedAt: string | null;
-}
-
 export const PB_GRID_SPECS: ReadonlyArray<{
   key: PersonalBestGridSlot["key"];
   label: string;
@@ -91,55 +80,6 @@ export const PB_GRID_SPECS: ReadonlyArray<{
   { key: "25w", label: "25 words", mode: "words", modeValue: "25" },
   { key: "50w", label: "50 words", mode: "words", modeValue: "50" },
 ];
-
-export interface ProfileHistoryItem {
-  id: string;
-  mode: string;
-  modeValue: string;
-  language: string;
-  wpm: number;
-  rawWpm: number;
-  accuracy: number;
-  consistency: number;
-  charStats: CharacterBreakdown;
-  createdAt: string;
-}
-
-export interface ProfileProgressionPoint {
-  index: number;
-  dateLabel: string;
-  wpm: number;
-  rawWpm: number;
-  accuracy: number;
-  modeLabel: string;
-}
-
-export interface ProfileDashboardData {
-  user: {
-    id: string;
-    username: string;
-    email: string | null;
-    avatarUrl: string | null;
-    createdAt: string;
-  };
-  stats: {
-    totalTests: number;
-    averageWpm: number;
-    averageRawWpm: number;
-    averageAccuracy: number;
-    averageConsistency: number;
-    bestOverallWpm: number;
-  };
-  personalBestsGrid: PersonalBestGridSlot[];
-  historyProgression: ProfileProgressionPoint[];
-  recentHistory: {
-    items: ProfileHistoryItem[];
-    page: number;
-    pageSize: number;
-    totalCount: number;
-    totalPages: number;
-  };
-}
 
 const VALID_MODES = new Set<string>(["time", "words", "quote", "custom"]);
 
@@ -190,22 +130,6 @@ function isNonNegativeInt(value: unknown, max = 100_000): value is number {
     value >= 0 &&
     value <= max
   );
-}
-
-export function getModeValueForConfig(config: TestConfig): string {
-  if (config.mode === "time") return String(config.timeSeconds);
-  if (config.mode === "words") return String(config.wordCount);
-  if (config.mode === "quote") return config.quoteLength;
-  return "custom";
-}
-
-export function getLanguageLabelForConfig(config: TestConfig): string {
-  if (config.mode === "quote") return "quote";
-  if (config.mode === "custom") return "custom";
-  const parts = ["english_200"];
-  if (config.punctuation) parts.push("punct");
-  if (config.numbers) parts.push("num");
-  return parts.join("+");
 }
 
 function isFiniteNumber(value: unknown, min = 0, max = 10_000_000): value is number {
@@ -808,13 +732,17 @@ export async function getUserProfileDashboard(
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const safePage = Math.min(requestedPage, totalPages);
+  const startOffset = (safePage - 1) * pageSize;
 
-  const pagedRows = await db.testResult.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    skip: (safePage - 1) * pageSize,
-    take: pageSize,
-  });
+  const pagedRows =
+    startOffset + pageSize <= recentProgressionRows.length
+      ? recentProgressionRows.slice(startOffset, startOffset + pageSize)
+      : await db.testResult.findMany({
+          where: { userId },
+          orderBy: { createdAt: "desc" },
+          skip: startOffset,
+          take: pageSize,
+        });
 
   const chronological = [...recentProgressionRows].reverse();
 

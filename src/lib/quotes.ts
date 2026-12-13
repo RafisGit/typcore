@@ -1,7 +1,15 @@
 import quotesJson from "../data/quotes.json" with { type: "json" };
+import {
+  QUOTE_LENGTH_OPTIONS,
+  type QuoteLengthFilter,
+  type QuoteLengthTier,
+} from "./test-config-meta.ts";
 
-export type QuoteLengthTier = "short" | "medium" | "long";
-export type QuoteLengthFilter = "all" | QuoteLengthTier;
+export {
+  QUOTE_LENGTH_OPTIONS,
+  type QuoteLengthFilter,
+  type QuoteLengthTier,
+};
 
 export interface QuoteEntry {
   id: string;
@@ -9,13 +17,6 @@ export interface QuoteEntry {
   author: string;
   length: QuoteLengthTier;
 }
-
-export const QUOTE_LENGTH_OPTIONS: readonly QuoteLengthFilter[] = [
-  "all",
-  "short",
-  "medium",
-  "long",
-];
 
 export const QUOTES: readonly QuoteEntry[] = quotesJson as QuoteEntry[];
 

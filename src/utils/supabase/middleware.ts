@@ -8,6 +8,15 @@ export async function updateSession(
     request,
   });
 
+  // TypCore authenticates via NextAuth; avoid instantiating Supabase SSR auth client
+  // or calling getClaims() unless an active Supabase auth cookie is present.
+  const hasSupabaseAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+  if (!hasSupabaseAuthCookie) {
+    return supabaseResponse;
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
   if (!supabaseUrl || !supabaseKey) {

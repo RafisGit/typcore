@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   memo,
@@ -24,16 +25,12 @@ import {
 import { computeWordStreamHash } from "@/lib/word-hash";
 import { computeViewportScrollState } from "@/lib/viewport-scroll";
 import {
-  getRandomQuote,
-  quoteToWords,
-  type QuoteEntry,
-  type QuoteLengthFilter,
-} from "@/lib/quotes";
-import {
   getLanguageLabelForConfig,
   getModeValueForConfig,
+  type QuoteLengthFilter,
   type SaveResultPayload,
-} from "@/lib/results-service";
+} from "@/lib/test-config-meta";
+import { getRandomQuote, quoteToWords, type QuoteEntry } from "@/lib/quotes";
 import { soundEngine } from "@/lib/sound";
 import { generateWords, parseCustomText } from "@/lib/words";
 import {
@@ -56,12 +53,29 @@ import {
   type WordCountOption,
 } from "@/lib/typing-engine";
 import { HeaderUserMenu } from "./AuthButtons";
-import { CustomTextModal } from "./CustomTextModal";
 import { ModeBar } from "./ModeBar";
-import { ResultsView, type ResultSaveStatus } from "./ResultsView";
+import type { ResultSaveStatus } from "./ResultsView";
 import { SoundSwitcher } from "./SoundSwitcher";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
+
+const ResultsView = dynamic(
+  () => import("./ResultsView").then((mod) => mod.ResultsView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4">
+        <div className="h-44 w-full animate-pulse rounded-2xl bg-bg-card" />
+        <div className="h-[250px] w-full animate-pulse rounded-2xl bg-bg-card" />
+      </div>
+    ),
+  }
+);
+
+const CustomTextModal = dynamic(
+  () => import("./CustomTextModal").then((mod) => mod.CustomTextModal),
+  { ssr: false }
+);
 
 type TestStatus = "idle" | "running" | "finished";
 
@@ -1931,12 +1945,14 @@ export function TypingTest({
         </span>
       </footer>
 
-      <CustomTextModal
-        isOpen={isCustomModalOpen}
-        initialText={customTextDraft}
-        onClose={handleCloseCustomModal}
-        onApply={handleApplyCustomText}
-      />
+      {isCustomModalOpen && (
+        <CustomTextModal
+          isOpen={isCustomModalOpen}
+          initialText={customTextDraft}
+          onClose={handleCloseCustomModal}
+          onApply={handleApplyCustomText}
+        />
+      )}
     </div>
   );
 }

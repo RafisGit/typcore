@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 async function LeaderboardsLoader() {
   await connection();
-  const sessionUser = await getSafeSessionUser();
+  const sessionUser = await getSafeSessionUser({ includeBestWpm: true });
   const dbReady = isDatabaseConfigured();
 
   let initialData: LeaderboardPayload = {

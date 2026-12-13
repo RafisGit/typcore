@@ -1,13 +1,23 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import type { ProfileDashboardData } from "@/lib/results-service";
-import { ProfileChart } from "./ProfileChart";
+import type { ProfileDashboardData } from "@/lib/test-config-meta";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { UserAvatar } from "./UserAvatar";
+
+const ProfileChart = dynamic(
+  () => import("./ProfileChart").then((mod) => mod.ProfileChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[266px] w-full animate-pulse rounded-xl bg-bg-card-alt/50" />
+    ),
+  }
+);
 
 interface ProfileDashboardProps {
   initialData: ProfileDashboardData;

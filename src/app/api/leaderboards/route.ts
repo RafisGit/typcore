@@ -9,12 +9,27 @@ import {
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { buildRequestClientBucket, checkRateLimit } from "@/lib/rate-limit";
 
+function hasAuthSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some(
+    (c) =>
+      c.name.startsWith("authjs.session-token") ||
+      c.name.startsWith("__Secure-authjs.session-token") ||
+      c.name.startsWith("next-auth.session-token") ||
+      c.name.startsWith("__Secure-next-auth.session-token")
+  );
+}
+
 export async function GET(request: NextRequest) {
-  const sessionUser = await getSafeSessionUser();
+  const isExplicitPublic = request.nextUrl.searchParams.get("public") === "1";
+  const shouldResolveSession = !isExplicitPublic && hasAuthSessionCookie(request);
+
+  const sessionUser = shouldResolveSession ? await getSafeSessionUser() : null;
   const clientBucket = buildRequestClientBucket("leaderboards", request);
   const rateChecks = [checkRateLimit(clientBucket, 60, 60_000)];
   if (sessionUser) {
-    rateChecks.push(checkRateLimit(`leaderboards:user:${sessionUser.id}`, 60, 60_000));
+    rateChecks.push(
+      checkRateLimit(`leaderboards:user:${sessionUser.id}`, 60, 60_000)
+    );
   }
   const rateResults = await Promise.all(rateChecks);
   const blocked = rateResults.find((r) => !r.allowed);
@@ -36,15 +51,26 @@ export async function GET(request: NextRequest) {
     ? tabParam
     : "all-time-15s";
 
+  const cacheControlHeader = isExplicitPublic
+    ? "public, s-maxage=20, stale-while-revalidate=60"
+    : "private, no-store";
+
   if (!isDatabaseConfigured()) {
-    return NextResponse.json({
-      tab,
-      entries: [],
-      currentUserRank: null,
-      cacheSource: "db",
-      generatedAt: new Date().toISOString(),
-      databaseConfigured: false,
-    });
+    return NextResponse.json(
+      {
+        tab,
+        entries: [],
+        currentUserRank: null,
+        cacheSource: "db",
+        generatedAt: new Date().toISOString(),
+        databaseConfigured: false,
+      },
+      {
+        headers: {
+          "Cache-Control": cacheControlHeader,
+        },
+      }
+    );
   }
 
   try {
@@ -60,6 +86,7 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
+          "Cache-Control": cacheControlHeader,
           "X-RateLimit-Remaining": String(rateResults[0].remaining),
         },
       }

@@ -8,7 +8,7 @@ import { generateWords } from "@/lib/words";
 async function TypingSessionLoader() {
   await connection();
   const initialWords = generateWords(TIMED_INITIAL_WORDS);
-  const sessionUser = await getSafeSessionUser();
+  const sessionUser = await getSafeSessionUser({ includeBestWpm: true });
   const oauthProviders = getConfiguredOAuthProviders();
 
   return (

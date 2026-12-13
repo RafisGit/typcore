@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import {
   FINGER_METADATA,
   type FingerId,
@@ -115,7 +116,7 @@ function getFingerMotionTransform(params: {
   return dx === 0 && dy === 0 ? undefined : `translate(${dx}px, ${dy}px)`;
 }
 
-export function HandPlacementVisual({
+export const HandPlacementVisual = memo(function HandPlacementVisual({
   hand,
   targetInstruction,
   pressedFinger,
@@ -313,4 +314,4 @@ export function HandPlacementVisual({
       </span>
     </div>
   );
-}
+});

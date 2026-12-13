@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { sanitizeAvatarUrl } from "@/lib/oauth-service";
+import { sanitizeAvatarUrl } from "@/lib/url-safety";
 
 interface UserAvatarProps {
   src: string | null | undefined;
