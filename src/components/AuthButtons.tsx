@@ -51,7 +51,7 @@ export function OAuthButtons({
           data-testid="oauth-github"
           disabled={pendingProvider !== null}
           onClick={() => handleOAuthSignIn("github")}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-color)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--text-color)] transition-colors hover:border-[var(--main-color)] hover:text-[var(--main-color)] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-theme-border bg-bg-card-alt px-3.5 py-2 font-mono text-xs font-medium text-text-active transition-colors hover:border-accent hover:text-accent disabled:opacity-50 cursor-pointer"
         >
           <svg
             aria-hidden="true"
@@ -71,7 +71,7 @@ export function OAuthButtons({
           data-testid="oauth-google"
           disabled={pendingProvider !== null}
           onClick={() => handleOAuthSignIn("google")}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-color)] px-3.5 py-2 font-mono text-xs font-medium text-[var(--text-color)] transition-colors hover:border-[var(--main-color)] hover:text-[var(--main-color)] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-theme-border bg-bg-card-alt px-3.5 py-2 font-mono text-xs font-medium text-text-active transition-colors hover:border-accent hover:text-accent disabled:opacity-50 cursor-pointer"
         >
           <svg
             aria-hidden="true"
@@ -103,7 +103,7 @@ export function OAuthButtons({
       </div>
 
       {errorMsg && (
-        <p className="font-mono text-[11px] text-[var(--error-color)]">
+        <p className="font-mono text-[11px] text-error">
           {errorMsg}
         </p>
       )}
@@ -158,7 +158,7 @@ export function HeaderUserMenu({
         <Link
           href="/profile"
           data-testid="header-profile-link"
-          className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-mono text-xs text-[var(--text-color)] transition-colors hover:bg-[var(--sub-alt-color)]"
+          className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 font-mono text-xs text-text-active transition-colors hover:bg-bg-card"
         >
           <UserAvatar
             src={sessionUser.avatarUrl}
@@ -176,7 +176,7 @@ export function HeaderUserMenu({
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => void signOut({ redirectTo: "/" })}
           title="Sign out"
-          className="rounded-lg px-2 py-1.5 font-mono text-xs text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)] cursor-pointer"
+          className="rounded-lg px-2 py-1.5 font-mono text-xs text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active cursor-pointer"
         >
           sign out
         </button>
@@ -189,7 +189,7 @@ export function HeaderUserMenu({
       <Link
         href="/profile"
         data-testid="header-profile-link"
-        className="rounded-lg px-2 py-1.5 font-mono text-xs text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)]"
+        className="rounded-lg px-2 py-1.5 font-mono text-xs text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active"
       >
         profile
       </Link>
@@ -201,7 +201,7 @@ export function HeaderUserMenu({
         aria-expanded={menuOpen}
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => setMenuOpen((prev) => !prev)}
-        className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--sub-alt-color)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--text-color)] ring-1 ring-[var(--border-subtle)] transition-colors hover:ring-[var(--main-color)] hover:text-[var(--main-color)] cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-theme-border bg-bg-card px-3 py-1.5 font-mono text-xs font-medium text-text-active transition-colors hover:border-accent hover:text-accent cursor-pointer"
       >
         <span>sign in</span>
       </button>
@@ -209,9 +209,9 @@ export function HeaderUserMenu({
       {menuOpen && (
         <div
           data-testid="header-signin-menu"
-          className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)] p-3.5 shadow-xl"
+          className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-theme-border bg-bg-card p-3.5 shadow-xl"
         >
-          <p className="mb-2.5 font-mono text-xs text-[var(--sub-color)]">
+          <p className="mb-2.5 font-mono text-xs text-text-untyped">
             sign in to save tests &amp; personal bests
           </p>
           <OAuthButtons providers={providers} redirectTo="/" compact />

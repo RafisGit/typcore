@@ -25,18 +25,18 @@ function ProgressionTooltip({ active, payload }: TooltipProps) {
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-color)] px-3 py-2 font-mono text-xs shadow-lg">
-      <p className="mb-1 text-[var(--sub-color)]">
+    <div className="rounded-lg border border-theme-border bg-bg-main px-3 py-2 font-mono text-xs shadow-lg">
+      <p className="mb-1 text-text-untyped">
         test #{point.index} · {point.modeLabel} ({point.dateLabel})
       </p>
       <div className="flex flex-col gap-0.5 tabular-nums">
-        <span className="text-[var(--main-color)]">
+        <span className="text-accent">
           wpm: <strong className="font-semibold">{point.wpm}</strong>
         </span>
-        <span className="text-[var(--text-color)]">
+        <span className="text-text-active">
           raw: <strong className="font-semibold">{point.rawWpm}</strong>
         </span>
-        <span className="text-[var(--sub-color)]">
+        <span className="text-text-untyped">
           acc: <strong className="font-semibold">{point.accuracy}%</strong>
         </span>
       </div>
@@ -49,7 +49,7 @@ export function ProfileChart({ points }: ProfileChartProps) {
     return (
       <div
         data-testid="profile-chart-empty"
-        className="flex h-[220px] w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-color)]/45 font-mono text-xs text-[var(--sub-color)]"
+        className="flex h-[220px] w-full items-center justify-center rounded-xl border border-theme-border bg-bg-card-alt font-mono text-xs text-text-untyped"
       >
         Complete your first saved test to see WPM progression over time.
       </div>
@@ -58,15 +58,15 @@ export function ProfileChart({ points }: ProfileChartProps) {
 
   return (
     <div data-testid="profile-chart" className="w-full">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[var(--sub-color)]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-text-untyped">
         <span>historical wpm progression (last {points.length} tests)</span>
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0.5 w-4 rounded bg-[var(--main-color)]" />
-            <span className="text-[var(--text-color)]">net wpm</span>
+            <span className="inline-block h-0.5 w-4 rounded bg-accent" />
+            <span className="text-text-active">net wpm</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-0 w-4 border-t-2 border-dashed border-[var(--sub-color)]" />
+            <span className="inline-block h-0 w-4 border-t-2 border-dashed border-text-untyped" />
             <span>raw wpm</span>
           </span>
         </div>
@@ -85,22 +85,22 @@ export function ProfileChart({ points }: ProfileChartProps) {
             margin={{ top: 10, right: 12, bottom: 4, left: -8 }}
           >
             <CartesianGrid
-              stroke="var(--border-subtle)"
+              stroke="var(--color-border)"
               strokeDasharray="3 3"
               vertical={false}
             />
             <XAxis
               dataKey="index"
-              stroke="var(--sub-color)"
-              tick={{ fill: "var(--sub-color)", fontSize: 11 }}
+              stroke="var(--color-text-untyped)"
+              tick={{ fill: "var(--color-text-untyped)", fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               minTickGap={20}
               tickFormatter={(val) => `#${val}`}
             />
             <YAxis
-              stroke="var(--sub-color)"
-              tick={{ fill: "var(--sub-color)", fontSize: 11 }}
+              stroke="var(--color-text-untyped)"
+              tick={{ fill: "var(--color-text-untyped)", fontSize: 11 }}
               tickLine={false}
               axisLine={false}
               domain={[0, "auto"]}
@@ -108,43 +108,43 @@ export function ProfileChart({ points }: ProfileChartProps) {
             />
             <Tooltip
               content={<ProgressionTooltip />}
-              cursor={{ stroke: "var(--sub-color)", strokeDasharray: "3 3" }}
+              cursor={{ stroke: "var(--color-text-untyped)", strokeDasharray: "3 3" }}
             />
             <Line
               type="monotone"
               dataKey="rawWpm"
               name="Raw WPM"
-              stroke="var(--sub-color)"
+              stroke="var(--color-text-untyped)"
               strokeWidth={1.8}
               strokeDasharray="5 4"
               dot={
                 points.length === 1
-                  ? { r: 3.5, fill: "var(--sub-color)", strokeWidth: 0 }
+                  ? { r: 3.5, fill: "var(--color-text-untyped)", strokeWidth: 0 }
                   : false
               }
-              activeDot={{ r: 3.5, fill: "var(--sub-color)", strokeWidth: 0 }}
+              activeDot={{ r: 3.5, fill: "var(--color-text-untyped)", strokeWidth: 0 }}
               isAnimationActive={false}
             />
             <Line
               type="monotone"
               dataKey="wpm"
               name="Net WPM"
-              stroke="var(--main-color)"
+              stroke="var(--color-accent)"
               strokeWidth={2.5}
               dot={
                 points.length === 1
                   ? {
                       r: 4,
-                      fill: "var(--main-color)",
-                      stroke: "var(--bg-color)",
+                      fill: "var(--color-accent)",
+                      stroke: "var(--bg-main)",
                       strokeWidth: 2,
                     }
                   : false
               }
               activeDot={{
                 r: 4,
-                fill: "var(--main-color)",
-                stroke: "var(--bg-color)",
+                fill: "var(--color-accent)",
+                stroke: "var(--bg-main)",
                 strokeWidth: 2,
               }}
               isAnimationActive={false}

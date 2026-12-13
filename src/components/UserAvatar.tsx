@@ -16,7 +16,7 @@ export function UserAvatar({
   username,
   sizeClassName = "h-6 w-6",
   textSizeClassName = "text-[11px]",
-  ringClassName = "ring-1 ring-[var(--border-subtle)]",
+  ringClassName = "ring-1 ring-theme-border",
 }: UserAvatarProps) {
   const safeSrc = sanitizeAvatarUrl(src);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -37,7 +37,7 @@ export function UserAvatar({
 
   return (
     <span
-      className={`flex ${sizeClassName} items-center justify-center rounded-full bg-[var(--main-color)] font-mono ${textSizeClassName} font-bold text-[var(--bg-color)]`}
+      className={`flex ${sizeClassName} items-center justify-center rounded-full bg-accent font-mono ${textSizeClassName} font-bold text-bg-main`}
     >
       {initial}
     </span>

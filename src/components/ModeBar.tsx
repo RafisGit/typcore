@@ -44,7 +44,7 @@ export function ModeBar({
   return (
     <nav
       aria-label="Test mode selector"
-      className="mx-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)] px-3 py-1.5 font-mono text-xs transition-colors duration-200 sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
+      className="mx-auto inline-flex flex-wrap items-center justify-center gap-1.5 rounded-xl border border-theme-border bg-bg-card px-3 py-1.5 font-mono text-xs transition-colors duration-200 sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
     >
       {/* Word stream modifiers (Punctuation & Numbers) */}
       {supportsModifiers && (
@@ -59,8 +59,8 @@ export function ModeBar({
               aria-pressed={config.punctuation}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors cursor-pointer ${
                 config.punctuation
-                  ? "bg-[var(--bg-color)] text-[var(--main-color)] font-medium"
-                  : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                  ? "bg-bg-card-alt text-accent font-medium"
+                  : "text-text-untyped hover:text-text-active"
               }`}
             >
               <span aria-hidden="true">@</span>
@@ -76,8 +76,8 @@ export function ModeBar({
               aria-pressed={config.numbers}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors cursor-pointer ${
                 config.numbers
-                  ? "bg-[var(--bg-color)] text-[var(--main-color)] font-medium"
-                  : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                  ? "bg-bg-card-alt text-accent font-medium"
+                  : "text-text-untyped hover:text-text-active"
               }`}
             >
               <span aria-hidden="true">#</span>
@@ -85,7 +85,7 @@ export function ModeBar({
             </button>
           </div>
 
-          <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-theme-border" />
         </>
       )}
 
@@ -100,8 +100,8 @@ export function ModeBar({
           aria-pressed={config.mode === "time"}
           className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors cursor-pointer ${
             config.mode === "time"
-              ? "text-[var(--main-color)] font-medium"
-              : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+              ? "text-accent font-medium"
+              : "text-text-untyped hover:text-text-active"
           }`}
         >
           <svg
@@ -128,8 +128,8 @@ export function ModeBar({
           aria-pressed={config.mode === "words"}
           className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors cursor-pointer ${
             config.mode === "words"
-              ? "text-[var(--main-color)] font-medium"
-              : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+              ? "text-accent font-medium"
+              : "text-text-untyped hover:text-text-active"
           }`}
         >
           <svg
@@ -154,8 +154,8 @@ export function ModeBar({
           aria-pressed={config.mode === "quote"}
           className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors cursor-pointer ${
             config.mode === "quote"
-              ? "text-[var(--main-color)] font-medium"
-              : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+              ? "text-accent font-medium"
+              : "text-text-untyped hover:text-text-active"
           }`}
         >
           <svg
@@ -184,8 +184,8 @@ export function ModeBar({
           aria-pressed={config.mode === "custom"}
           className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors cursor-pointer ${
             config.mode === "custom"
-              ? "text-[var(--main-color)] font-medium"
-              : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+              ? "text-accent font-medium"
+              : "text-text-untyped hover:text-text-active"
           }`}
         >
           <svg
@@ -206,7 +206,7 @@ export function ModeBar({
         </button>
       </div>
 
-      <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
+      <span aria-hidden="true" className="mx-1 h-4 w-px bg-theme-border" />
 
       {/* Sub-options for active mode */}
       {config.mode === "time" && (
@@ -223,8 +223,8 @@ export function ModeBar({
                 aria-pressed={active}
                 className={`rounded-md px-2 py-1 transition-colors cursor-pointer tabular-nums ${
                   active
-                    ? "bg-[var(--bg-color)] text-[var(--main-color)] font-medium"
-                    : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                    ? "bg-bg-card-alt text-accent font-medium"
+                    : "text-text-untyped hover:text-text-active"
                 }`}
               >
                 {seconds}s
@@ -248,8 +248,8 @@ export function ModeBar({
                 aria-pressed={active}
                 className={`rounded-md px-2 py-1 transition-colors cursor-pointer tabular-nums ${
                   active
-                    ? "bg-[var(--bg-color)] text-[var(--main-color)] font-medium"
-                    : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                    ? "bg-bg-card-alt text-accent font-medium"
+                    : "text-text-untyped hover:text-text-active"
                 }`}
               >
                 {count}
@@ -273,8 +273,8 @@ export function ModeBar({
                 aria-pressed={active}
                 className={`rounded-md px-2 py-1 transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--bg-color)] text-[var(--main-color)] font-medium"
-                    : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                    ? "bg-bg-card-alt text-accent font-medium"
+                    : "text-text-untyped hover:text-text-active"
                 }`}
               >
                 {length}
@@ -291,7 +291,7 @@ export function ModeBar({
           data-testid="edit-custom-text"
           onPointerDown={preventFocusSteal}
           onClick={onOpenCustomModal}
-          className="rounded-md bg-[var(--bg-color)] px-2.5 py-1 text-[var(--main-color)] font-medium transition-opacity hover:opacity-85 cursor-pointer"
+          className="rounded-md bg-bg-card-alt px-2.5 py-1 text-accent font-medium transition-opacity hover:opacity-85 cursor-pointer"
         >
           edit text
         </button>

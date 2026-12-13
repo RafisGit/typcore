@@ -114,6 +114,7 @@ const WordItem = memo(function WordItem({
     <div
       ref={(el) => registerRef(index, el)}
       data-word-index={index}
+      data-active={index === 0 ? "true" : "false"}
       data-error="false"
       className="word flex max-w-full flex-wrap items-center rounded-[2px]"
     >
@@ -157,7 +158,7 @@ const LiveCounter = memo(function LiveCounter({
         <span
           ref={secondaryRef}
           data-testid="live-elapsed"
-          className="text-sm text-[var(--sub-color)]"
+          className="text-sm text-text-untyped"
         >
           0.0s
         </span>
@@ -393,6 +394,8 @@ export function TypingTest({
       isSubmitted
     );
 
+    wordEl.dataset.active =
+      wordIdx === engine.currentWordIndex ? "true" : "false";
     wordEl.dataset.error = hasError && isSubmitted ? "true" : "false";
 
     for (let i = 0; i < target.length; i++) {
@@ -1637,7 +1640,7 @@ export function TypingTest({
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="h-6 w-6 text-[var(--main-color)]"
+            className="h-6 w-6 text-accent transition-colors duration-200"
             stroke="currentColor"
             strokeWidth="1.8"
           >
@@ -1647,15 +1650,16 @@ export function TypingTest({
               strokeLinecap="round"
             />
           </svg>
-          <span className="font-mono text-xl font-bold tracking-tight text-[var(--text-color)]">
+          <span className="font-mono text-xl font-bold tracking-tight text-text-active transition-colors duration-200">
             typcore
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-[var(--sub-color)]">
-          <span data-testid="mode-badge" className="hidden sm:inline">
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-text-untyped sm:gap-3">
+          <span data-testid="mode-badge" className="hidden md:inline text-secondary/90">
             {getHeaderBadgeText(config)}
           </span>
+          <ThemeSwitcher onThemeApplied={focusInput} placement="header" />
           <button
             type="button"
             tabIndex={-1}
@@ -1667,8 +1671,8 @@ export function TypingTest({
             onClick={toggleSound}
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer ${
               isMuted
-                ? "text-[var(--sub-color)] hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)]"
-                : "text-[var(--text-color)] hover:bg-[var(--sub-alt-color)]"
+                ? "text-text-untyped hover:bg-bg-card hover:text-text-active"
+                : "text-text-active hover:bg-bg-card"
             }`}
           >
             {isMuted ? (
@@ -1691,7 +1695,7 @@ export function TypingTest({
                 aria-hidden="true"
                 viewBox="0 0 16 16"
                 fill="none"
-                className="h-4 w-4 text-[var(--main-color)]"
+                className="h-4 w-4 text-accent"
                 stroke="currentColor"
                 strokeWidth="1.5"
               >
@@ -1711,7 +1715,7 @@ export function TypingTest({
           <Link
             href="/leaderboards"
             tabIndex={-1}
-            className="rounded-lg px-2.5 py-1.5 text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--main-color)]"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
           >
             leaderboards
           </Link>
@@ -1729,10 +1733,10 @@ export function TypingTest({
         {pendingBanner && (
           <div
             data-testid="pending-score-saved-banner"
-            className={`focus-chrome mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)] px-4 py-2 font-mono text-xs ${
+            className={`focus-chrome mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-theme-border bg-bg-card px-4 py-2 font-mono text-xs ${
               pendingBanner.kind === "error"
-                ? "text-[var(--error-color)]"
-                : "text-[var(--main-color)]"
+                ? "text-error"
+                : "text-accent"
             }`}
           >
             <span>{pendingBanner.message}</span>
@@ -1740,7 +1744,7 @@ export function TypingTest({
               <button
                 type="button"
                 onClick={() => void submitPendingGuestResult()}
-                className="rounded-md bg-[var(--bg-color)] px-2 py-0.5 text-[var(--text-color)] hover:text-[var(--main-color)] cursor-pointer"
+                className="rounded-md bg-bg-card-alt px-2 py-0.5 text-text-active hover:text-accent cursor-pointer"
               >
                 retry
               </button>
@@ -1755,7 +1759,7 @@ export function TypingTest({
                   // Ignore storage cleanup error
                 }
               }}
-              className="text-[var(--sub-color)] hover:text-[var(--text-color)] cursor-pointer"
+              className="text-text-untyped hover:text-text-active cursor-pointer"
               aria-label="Dismiss notification"
             >
               ×
@@ -1843,7 +1847,7 @@ export function TypingTest({
             />
 
             <div
-              className={`mb-3 transition-opacity duration-150 text-[var(--main-color)] ${
+              className={`mb-3 transition-opacity duration-150 text-accent ${
                 status === "running" ? "opacity-100" : "opacity-75"
               }`}
             >
@@ -1889,7 +1893,7 @@ export function TypingTest({
               {/* Subtle focus hint only if browser/tab lost focus */}
               {!isFocused && !isCustomModalOpen && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center">
-                  <span className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--sub-alt-color)] px-4 py-2 font-mono text-sm text-[var(--text-color)]">
+                  <span className="inline-flex items-center gap-2 rounded-lg border border-theme-border bg-bg-card px-4 py-2 font-mono text-sm text-text-active">
                     Click anywhere or start typing to focus
                   </span>
                 </div>
@@ -1900,7 +1904,7 @@ export function TypingTest({
             {config.mode === "quote" && testSession.quoteAuthor && (
               <p
                 data-testid="active-quote-author"
-                className="focus-chrome mt-4 text-right font-mono text-xs text-[var(--sub-color)]"
+                className="focus-chrome mt-4 text-right font-mono text-xs text-secondary"
               >
                 — {testSession.quoteAuthor}
               </p>
@@ -1915,7 +1919,7 @@ export function TypingTest({
                 onClick={() => resetTest()}
                 aria-label="Restart test"
                 title="Restart test (Tab or Esc)"
-                className="group inline-flex items-center gap-2 rounded-lg px-3.5 py-2 font-mono text-xs text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)] cursor-pointer"
+                className="group inline-flex items-center gap-2 rounded-lg px-3.5 py-2 font-mono text-xs text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active cursor-pointer"
               >
                 <svg
                   aria-hidden="true"
@@ -1938,32 +1942,34 @@ export function TypingTest({
         )}
       </main>
 
-      {/* Minimal keyboard shortcuts & theme switcher footer */}
-      <footer className="focus-chrome mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 font-mono text-xs text-[var(--sub-color)]">
+      {/* Minimal keyboard shortcuts footer */}
+      <footer className="focus-chrome mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 font-mono text-xs text-text-untyped">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <span>
-            <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+            <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
               tab
             </kbd>{" "}
             /{" "}
-            <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+            <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
               esc
             </kbd>{" "}
             - restart test
           </span>
           <span>
-            <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+            <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
               ctrl
             </kbd>{" "}
             +{" "}
-            <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+            <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
               backspace
             </kbd>{" "}
             - delete word
           </span>
         </div>
 
-        <ThemeSwitcher onThemeApplied={focusInput} />
+        <span className="hidden sm:inline text-text-untyped/80">
+          {getHeaderBadgeText(config)}
+        </span>
       </footer>
 
       <CustomTextModal

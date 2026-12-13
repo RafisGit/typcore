@@ -89,7 +89,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="h-6 w-6 text-[var(--main-color)]"
+            className="h-6 w-6 text-accent"
             stroke="currentColor"
             strokeWidth="1.8"
           >
@@ -99,28 +99,29 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
               strokeLinecap="round"
             />
           </svg>
-          <span className="font-mono text-xl font-bold tracking-tight text-[var(--text-color)]">
+          <span className="font-mono text-xl font-bold tracking-tight text-text-active">
             typcore
           </span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs sm:gap-3">
+          <ThemeSwitcher placement="header" />
           <Link
             href="/leaderboards"
-            className="rounded-lg px-2.5 py-1.5 text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--main-color)]"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-accent"
           >
             leaderboards
           </Link>
           <Link
             href="/"
-            className="rounded-lg bg-[var(--sub-alt-color)] px-3 py-1.5 text-[var(--text-color)] ring-1 ring-[var(--border-subtle)] transition-colors hover:text-[var(--main-color)]"
+            className="rounded-lg border border-theme-border bg-bg-card px-3 py-1.5 text-text-active transition-colors hover:border-accent/50 hover:text-accent"
           >
             &larr; typing test
           </Link>
           <button
             type="button"
             onClick={() => void signOut({ redirectTo: "/" })}
-            className="rounded-lg px-2.5 py-1.5 text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)] cursor-pointer"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active cursor-pointer"
           >
             sign out
           </button>
@@ -131,7 +132,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
         {/* User Identity + Aggregate Stats */}
         <section
           aria-label="User overview"
-          className="grid grid-cols-1 gap-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-6 sm:grid-cols-[auto_1fr] sm:items-center sm:p-8"
+          className="grid grid-cols-1 gap-6 rounded-2xl border border-theme-border bg-bg-card p-6 transition-colors duration-200 sm:grid-cols-[auto_1fr] sm:items-center sm:p-8"
         >
           <div className="flex items-center gap-4">
             <UserAvatar
@@ -139,66 +140,66 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
               username={data.user.username}
               sizeClassName="h-16 w-16 rounded-2xl"
               textSizeClassName="text-2xl"
-              ringClassName="ring-2 ring-[var(--main-color)]/50"
+              ringClassName="ring-2 ring-accent/50"
             />
 
             <div>
               <h1
                 data-testid="profile-username"
-                className="font-mono text-xl font-bold text-[var(--text-color)]"
+                className="font-mono text-xl font-bold text-text-active"
               >
                 {data.user.username}
               </h1>
-              <p className="mt-0.5 font-mono text-xs text-[var(--sub-color)]">
+              <p className="mt-0.5 font-mono text-xs text-text-untyped">
                 joined {joinedLabel}
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 border-t border-[var(--border-subtle)] pt-5 sm:grid-cols-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
+          <div className="grid grid-cols-2 gap-6 border-t border-theme-border pt-5 sm:grid-cols-5 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
             <div>
-              <p className="font-mono text-xs text-[var(--sub-color)]">
+              <p className="font-mono text-xs text-text-untyped">
                 tests completed
               </p>
               <p
                 data-testid="profile-total-tests"
-                className="mt-1 font-mono text-2xl font-bold text-[var(--text-color)] tabular-nums"
+                className="mt-1 font-mono text-2xl font-bold text-text-active tabular-nums"
               >
                 {data.stats.totalTests}
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs text-[var(--sub-color)]">
+              <p className="font-mono text-xs text-text-untyped">
                 avg wpm
               </p>
               <p
                 data-testid="profile-avg-wpm"
-                className="mt-1 font-mono text-2xl font-bold text-[var(--main-color)] tabular-nums"
+                className="mt-1 font-mono text-2xl font-bold text-accent tabular-nums"
               >
                 {data.stats.averageWpm}
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs text-[var(--sub-color)]">
+              <p className="font-mono text-xs text-text-untyped">
                 best wpm
               </p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[var(--text-color)] tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-bold text-text-active tabular-nums">
                 {data.stats.bestOverallWpm}
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs text-[var(--sub-color)]">
+              <p className="font-mono text-xs text-text-untyped">
                 avg accuracy
               </p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[var(--text-color)] tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-bold text-text-active tabular-nums">
                 {data.stats.averageAccuracy}%
               </p>
             </div>
             <div>
-              <p className="font-mono text-xs text-[var(--sub-color)]">
+              <p className="font-mono text-xs text-text-untyped">
                 avg consistency
               </p>
-              <p className="mt-1 font-mono text-2xl font-bold text-[var(--text-color)] tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-bold text-text-active tabular-nums">
                 {data.stats.averageConsistency}%
               </p>
             </div>
@@ -207,7 +208,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
 
         {/* Personal Bests Grid (15s, 30s, 60s, 10w, 25w, 50w) */}
         <section aria-label="Personal bests">
-          <h2 className="mb-3 font-mono text-xs uppercase tracking-wider text-[var(--sub-color)]">
+          <h2 className="mb-3 font-mono text-xs uppercase tracking-wider text-text-untyped">
             personal bests
           </h2>
           <div
@@ -218,15 +219,15 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
               <div
                 key={slot.key}
                 data-testid={`pb-card-${slot.key}`}
-                className="flex flex-col justify-between rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-4"
+                className="flex flex-col justify-between rounded-xl border border-theme-border bg-bg-card p-4 transition-colors duration-200"
               >
-                <span className="font-mono text-xs text-[var(--sub-color)]">
+                <span className="font-mono text-xs text-text-untyped">
                   {slot.label}
                 </span>
-                <div className="mt-2 font-mono text-3xl font-bold text-[var(--main-color)] tabular-nums">
+                <div className="mt-2 font-mono text-3xl font-bold text-accent tabular-nums">
                   {slot.bestWpm !== null ? slot.bestWpm : "—"}
                 </div>
-                <div className="mt-1 font-mono text-[11px] text-[var(--sub-color)] tabular-nums">
+                <div className="mt-1 font-mono text-[11px] text-text-untyped tabular-nums">
                   {slot.accuracy !== null ? `${slot.accuracy}% acc` : "no runs"}
                 </div>
               </div>
@@ -237,7 +238,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
         {/* Historical WPM Progression Chart */}
         <section
           aria-label="WPM progression chart"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-5 sm:p-6"
+          className="rounded-2xl border border-theme-border bg-bg-card p-5 transition-colors duration-200 sm:p-6"
         >
           <ProfileChart points={data.historyProgression} />
         </section>
@@ -245,19 +246,19 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
         {/* Paginated Test History Table */}
         <section
           aria-label="Recent test history"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-5 sm:p-6"
+          className="rounded-2xl border border-theme-border bg-bg-card p-5 transition-colors duration-200 sm:p-6"
         >
           <div className="mb-4 flex items-center justify-between gap-4">
-            <h2 className="font-mono text-xs uppercase tracking-wider text-[var(--sub-color)]">
+            <h2 className="font-mono text-xs uppercase tracking-wider text-text-untyped">
               test history
             </h2>
-            <span className="font-mono text-xs text-[var(--sub-color)] tabular-nums">
+            <span className="font-mono text-xs text-text-untyped tabular-nums">
               {data.recentHistory.totalCount} total
             </span>
           </div>
 
           {data.recentHistory.items.length === 0 ? (
-            <p className="py-8 text-center font-mono text-xs text-[var(--sub-color)]">
+            <p className="py-8 text-center font-mono text-xs text-text-untyped">
               No saved tests yet. Complete a typing test to record your first run.
             </p>
           ) : (
@@ -267,7 +268,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
                 className="w-full border-collapse text-left font-mono text-xs"
               >
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--sub-color)]">
+                  <tr className="border-b border-theme-border text-text-untyped">
                     <th className="py-2.5 pr-4 font-normal">mode</th>
                     <th className="py-2.5 pr-4 font-normal">wpm</th>
                     <th className="py-2.5 pr-4 font-normal">raw</th>
@@ -277,29 +278,29 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
                     <th className="py-2.5 font-normal text-right">date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                <tbody className="divide-y divide-theme-border tabular-nums">
                   {data.recentHistory.items.map((item) => (
-                    <tr key={item.id} className="hover:bg-[var(--bg-color)]/40">
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                    <tr key={item.id} className="hover:bg-bg-card-alt/60">
+                      <td className="py-3 pr-4 text-text-active">
                         {formatModeCell(item.mode, item.modeValue)}
                       </td>
-                      <td className="py-3 pr-4 font-semibold text-[var(--main-color)]">
+                      <td className="py-3 pr-4 font-semibold text-accent">
                         {item.wpm}
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {item.rawWpm}
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {item.accuracy}%
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {item.consistency}%
                       </td>
-                      <td className="py-3 pr-4 text-[var(--sub-color)]">
+                      <td className="py-3 pr-4 text-text-untyped">
                         {item.charStats.correct}/{item.charStats.incorrect}/
                         {item.charStats.extra}/{item.charStats.missed}
                       </td>
-                      <td className="py-3 text-right text-[var(--sub-color)]">
+                      <td className="py-3 text-right text-text-untyped">
                         {formatDateCell(item.createdAt)}
                       </td>
                     </tr>
@@ -310,23 +311,23 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
           )}
 
           {pageError && (
-            <p className="mt-3 font-mono text-xs text-[var(--error-color)]">
+            <p className="mt-3 font-mono text-xs text-error">
               {pageError}
             </p>
           )}
 
           {data.recentHistory.totalPages > 1 && (
-            <div className="mt-5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-4 font-mono text-xs">
+            <div className="mt-5 flex items-center justify-between border-t border-theme-border pt-4 font-mono text-xs">
               <button
                 type="button"
                 disabled={data.recentHistory.page <= 1 || isLoadingPage}
                 onClick={() => void loadPage(data.recentHistory.page - 1)}
-                className="rounded-lg bg-[var(--bg-color)] px-3 py-1.5 text-[var(--text-color)] transition-colors hover:text-[var(--main-color)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="rounded-lg border border-theme-border bg-bg-card-alt px-3 py-1.5 text-text-active transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 &larr; prev
               </button>
 
-              <span className="text-[var(--sub-color)] tabular-nums">
+              <span className="text-text-untyped tabular-nums">
                 {isLoadingPage
                   ? "loading..."
                   : `page ${data.recentHistory.page} of ${data.recentHistory.totalPages}`}
@@ -339,7 +340,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
                   isLoadingPage
                 }
                 onClick={() => void loadPage(data.recentHistory.page + 1)}
-                className="rounded-lg bg-[var(--bg-color)] px-3 py-1.5 text-[var(--text-color)] transition-colors hover:text-[var(--main-color)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="rounded-lg border border-theme-border bg-bg-card-alt px-3 py-1.5 text-text-active transition-colors hover:border-accent/50 hover:text-accent disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 next &rarr;
               </button>
@@ -348,9 +349,11 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
         </section>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between font-mono text-xs text-[var(--sub-color)]">
+      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between font-mono text-xs text-text-untyped">
         <span>typcore profile</span>
-        <ThemeSwitcher />
+        <Link href="/leaderboards" className="transition-colors hover:text-accent">
+          leaderboards &rarr;
+        </Link>
       </footer>
     </div>
   );

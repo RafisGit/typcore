@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, JetBrains_Mono } from "next/font/google";
-import { THEMES, THEME_STORAGE_KEY } from "@/lib/themes";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import {
+  DEFAULT_THEME_ID,
+  THEME_STORAGE_KEY,
+  VALID_THEME_IDS,
+} from "@/lib/themes";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -42,23 +47,30 @@ export const metadata: Metadata = {
   },
 };
 
-const VALID_THEME_IDS = JSON.stringify(THEMES.map((t) => t.id));
-const THEME_INIT_SCRIPT = `(function(){try{var id=localStorage.getItem(${JSON.stringify(
+const VALID_THEME_JSON = JSON.stringify(VALID_THEME_IDS);
+const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem(${JSON.stringify(
   THEME_STORAGE_KEY
-)});if(id&&${VALID_THEME_IDS}.indexOf(id)!==-1){document.documentElement.dataset.theme=id;}}catch(e){}})();`;
+)});var id=raw==="serika-dark"?${JSON.stringify(
+  DEFAULT_THEME_ID
+)}:raw;var resolved=(id&&${VALID_THEME_JSON}.indexOf(id)!==-1)?id:${JSON.stringify(
+  DEFAULT_THEME_ID
+)};document.documentElement.dataset.theme=resolved;}catch(e){document.documentElement.dataset.theme=${JSON.stringify(
+  DEFAULT_THEME_ID
+)};}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-theme={DEFAULT_THEME_ID}
       suppressHydrationWarning
       className={`${geistSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-[var(--bg-color)] text-[var(--text-color)] font-sans selection:bg-[var(--main-color)]/25 selection:text-[var(--main-color)]">
-        {children}
+      <body className="min-h-full flex flex-col bg-bg-main text-text-active transition-colors duration-200 font-sans selection:bg-accent/25 selection:text-accent">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

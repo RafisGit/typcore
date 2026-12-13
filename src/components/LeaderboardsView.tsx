@@ -21,7 +21,7 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         data-testid="rank-badge-1"
-        className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-300 ring-1 ring-amber-400/40"
+        className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-xs font-bold text-accent ring-1 ring-accent/40"
       >
         ★ #1
       </span>
@@ -31,7 +31,7 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         data-testid="rank-badge-2"
-        className="inline-flex items-center gap-1 rounded-full bg-slate-300/20 px-2.5 py-0.5 font-mono text-xs font-bold text-slate-200 ring-1 ring-slate-300/40"
+        className="inline-flex items-center gap-1 rounded-full bg-text-active/12 px-2.5 py-0.5 font-mono text-xs font-bold text-text-active ring-1 ring-text-active/25"
       >
         ◆ #2
       </span>
@@ -41,7 +41,7 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         data-testid="rank-badge-3"
-        className="inline-flex items-center gap-1 rounded-full bg-orange-400/20 px-2.5 py-0.5 font-mono text-xs font-bold text-orange-300 ring-1 ring-orange-400/40"
+        className="inline-flex items-center gap-1 rounded-full bg-secondary/15 px-2.5 py-0.5 font-mono text-xs font-bold text-secondary ring-1 ring-secondary/40"
       >
         ▲ #3
       </span>
@@ -49,7 +49,7 @@ function RankBadge({ rank }: { rank: number }) {
   }
 
   return (
-    <span className="font-mono text-xs text-[var(--sub-color)] tabular-nums">
+    <span className="font-mono text-xs text-text-untyped tabular-nums">
       #{rank}
     </span>
   );
@@ -114,7 +114,7 @@ export function LeaderboardsView({
             aria-hidden="true"
             viewBox="0 0 24 24"
             fill="none"
-            className="h-6 w-6 text-[var(--main-color)]"
+            className="h-6 w-6 text-accent"
             stroke="currentColor"
             strokeWidth="1.8"
           >
@@ -124,21 +124,22 @@ export function LeaderboardsView({
               strokeLinecap="round"
             />
           </svg>
-          <span className="font-mono text-xl font-bold tracking-tight text-[var(--text-color)]">
+          <span className="font-mono text-xl font-bold tracking-tight text-text-active">
             typcore
           </span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs sm:gap-3">
+          <ThemeSwitcher placement="header" />
           <Link
             href="/"
-            className="rounded-lg bg-[var(--sub-alt-color)] px-3 py-1.5 text-[var(--text-color)] ring-1 ring-[var(--border-subtle)] transition-colors hover:text-[var(--main-color)]"
+            className="rounded-lg border border-theme-border bg-bg-card px-3 py-1.5 text-text-active transition-colors hover:border-accent/50 hover:text-accent"
           >
             &larr; typing test
           </Link>
           <Link
             href="/profile"
-            className="rounded-lg px-2.5 py-1.5 text-[var(--sub-color)] transition-colors hover:bg-[var(--sub-alt-color)] hover:text-[var(--text-color)]"
+            className="rounded-lg px-2.5 py-1.5 text-text-untyped transition-colors hover:bg-bg-card hover:text-text-active"
           >
             profile
           </Link>
@@ -148,10 +149,10 @@ export function LeaderboardsView({
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 py-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h1 className="font-mono text-2xl font-bold text-[var(--text-color)]">
+            <h1 className="font-mono text-2xl font-bold text-text-active">
               leaderboards
             </h1>
-            <p className="mt-1 font-mono text-xs text-[var(--sub-color)]">
+            <p className="mt-1 font-mono text-xs text-text-untyped">
               {activeMeta.description}
             </p>
           </div>
@@ -159,7 +160,7 @@ export function LeaderboardsView({
           <div
             role="tablist"
             aria-label="Leaderboard categories"
-            className="inline-flex flex-wrap gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)] p-1 font-mono text-xs"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-theme-border bg-bg-card p-1 font-mono text-xs"
           >
             {LEADERBOARD_TABS.map((tab) => {
               const selected = tab.id === activeTab;
@@ -173,8 +174,8 @@ export function LeaderboardsView({
                   onClick={() => void handleSelectTab(tab.id)}
                   className={`rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
                     selected
-                      ? "bg-[var(--bg-color)] text-[var(--main-color)] font-semibold"
-                      : "text-[var(--sub-color)] hover:text-[var(--text-color)]"
+                      ? "bg-bg-card-alt text-accent font-semibold"
+                      : "text-text-untyped hover:text-text-active"
                   }`}
                 >
                   {tab.label}
@@ -188,36 +189,36 @@ export function LeaderboardsView({
         {isSignedIn ? (
           <div
             data-testid="lb-user-rank-banner"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 px-5 py-3.5 font-mono text-xs"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-theme-border bg-bg-card px-5 py-3.5 font-mono text-xs transition-colors duration-200"
           >
             {data.currentUserRank?.rank ? (
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-[var(--sub-color)]">your rank</span>
-                <span className="rounded-md bg-[var(--main-color)]/15 px-2.5 py-1 font-bold text-[var(--main-color)] tabular-nums">
+                <span className="text-text-untyped">your rank</span>
+                <span className="rounded-md bg-accent/15 px-2.5 py-1 font-bold text-accent tabular-nums">
                   #{data.currentUserRank.rank}
                 </span>
-                <span className="text-[var(--text-color)] tabular-nums">
+                <span className="text-text-active tabular-nums">
                   {data.currentUserRank.wpm} WPM ·{" "}
                   {data.currentUserRank.accuracy}% acc
                 </span>
               </div>
             ) : (
-              <span className="text-[var(--sub-color)]">
+              <span className="text-text-untyped">
                 You have not posted a verified score in this category yet.
               </span>
             )}
-            <span className="text-[11px] text-[var(--sub-color)]">
+            <span className="text-[11px] text-text-untyped">
               cache: {data.cacheSource}
             </span>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/70 px-5 py-3.5 font-mono text-xs">
-            <span className="text-[var(--sub-color)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-theme-border bg-bg-card/85 px-5 py-3.5 font-mono text-xs transition-colors duration-200">
+            <span className="text-text-untyped">
               Sign in with GitHub or Google to compete and highlight your rank.
             </span>
             <Link
               href="/signin"
-              className="font-medium text-[var(--main-color)] hover:underline"
+              className="font-medium text-accent hover:underline"
             >
               sign in &rarr;
             </Link>
@@ -227,12 +228,12 @@ export function LeaderboardsView({
         {/* Leaderboard Table */}
         <section
           aria-label="Leaderboard rankings"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-5 sm:p-6"
+          className="rounded-2xl border border-theme-border bg-bg-card p-5 transition-colors duration-200 sm:p-6"
         >
           {!databaseConfigured ? (
-            <div className="py-10 text-center font-mono text-xs text-[var(--sub-color)]">
+            <div className="py-10 text-center font-mono text-xs text-text-untyped">
               PostgreSQL database is not configured yet. Set{" "}
-              <code className="text-[var(--main-color)]">DATABASE_URL</code> and
+              <code className="text-accent">DATABASE_URL</code> and
               run migrations to populate leaderboards.
             </div>
           ) : isLoading ? (
@@ -240,16 +241,16 @@ export function LeaderboardsView({
               {Array.from({ length: 6 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-10 w-full animate-pulse rounded-lg bg-[var(--bg-color)]/60"
+                  className="h-10 w-full animate-pulse rounded-lg bg-bg-card-alt"
                 />
               ))}
             </div>
           ) : errorMsg ? (
-            <p className="py-8 text-center font-mono text-xs text-[var(--error-color)]">
+            <p className="py-8 text-center font-mono text-xs text-error">
               {errorMsg}
             </p>
           ) : data.entries.length === 0 ? (
-            <div className="py-12 text-center font-mono text-xs text-[var(--sub-color)]">
+            <div className="py-12 text-center font-mono text-xs text-text-untyped">
               No verified scores recorded in {activeMeta.label} yet. Be the first!
             </div>
           ) : (
@@ -259,7 +260,7 @@ export function LeaderboardsView({
                 className="w-full border-collapse text-left font-mono text-xs"
               >
                 <thead>
-                  <tr className="border-b border-[var(--border-subtle)] text-[var(--sub-color)]">
+                  <tr className="border-b border-theme-border text-text-untyped">
                     <th className="py-2.5 pr-4 font-normal">rank</th>
                     <th className="py-2.5 pr-4 font-normal">typist</th>
                     <th className="py-2.5 pr-4 font-normal">wpm</th>
@@ -269,15 +270,15 @@ export function LeaderboardsView({
                     <th className="py-2.5 font-normal text-right">date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)] tabular-nums">
+                <tbody className="divide-y divide-theme-border tabular-nums">
                   {data.entries.map((entry) => (
                     <tr
                       key={`${entry.userId}-${entry.rank}`}
                       data-testid={`lb-row-${entry.rank}`}
                       className={
                         entry.isCurrentUser
-                          ? "bg-[var(--main-color)]/12 font-medium"
-                          : "hover:bg-[var(--bg-color)]/35"
+                          ? "bg-accent/12 font-medium"
+                          : "hover:bg-bg-card-alt/60"
                       }
                     >
                       <td className="py-3 pr-4">
@@ -291,29 +292,29 @@ export function LeaderboardsView({
                             sizeClassName="h-6 w-6"
                             textSizeClassName="text-[11px]"
                           />
-                          <span className="text-[var(--text-color)]">
+                          <span className="text-text-active">
                             {entry.username}
                           </span>
                           {entry.isCurrentUser && (
-                            <span className="rounded bg-[var(--main-color)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--bg-color)]">
+                            <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] font-bold text-bg-main">
                               you
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 text-sm font-bold text-[var(--main-color)]">
+                      <td className="py-3 pr-4 text-sm font-bold text-accent">
                         {entry.wpm}
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {entry.rawWpm}
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {entry.accuracy}%
                       </td>
-                      <td className="py-3 pr-4 text-[var(--text-color)]">
+                      <td className="py-3 pr-4 text-text-active">
                         {entry.consistency}%
                       </td>
-                      <td className="py-3 text-right text-[var(--sub-color)]">
+                      <td className="py-3 text-right text-text-untyped">
                         {formatDate(entry.recordedAt)}
                       </td>
                     </tr>
@@ -325,9 +326,11 @@ export function LeaderboardsView({
         </section>
       </main>
 
-      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between font-mono text-xs text-[var(--sub-color)]">
+      <footer className="mx-auto flex w-full max-w-5xl items-center justify-between font-mono text-xs text-text-untyped">
         <span>typcore leaderboards</span>
-        <ThemeSwitcher />
+        <Link href="/" className="transition-colors hover:text-accent">
+          typing test &rarr;
+        </Link>
       </footer>
     </div>
   );

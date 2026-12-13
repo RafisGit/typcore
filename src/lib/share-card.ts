@@ -11,8 +11,8 @@ interface ThemeColors {
 
 function readActiveThemeColors(): ThemeColors {
   const fallback: ThemeColors = {
-    bg: "#323437",
-    subAlt: "#2c2e31",
+    bg: "#1e1e24",
+    subAlt: "#2c2b30",
     main: "#e2b714",
     sub: "#646669",
     text: "#d1d0c5",
@@ -25,12 +25,12 @@ function readActiveThemeColors(): ThemeColors {
     styles.getPropertyValue(name).trim() || def;
 
   return {
-    bg: pick("--bg-color", fallback.bg),
-    subAlt: pick("--sub-alt-color", fallback.subAlt),
-    main: pick("--main-color", fallback.main),
-    sub: pick("--sub-color", fallback.sub),
-    text: pick("--text-color", fallback.text),
-    error: pick("--error-color", fallback.error),
+    bg: pick("--bg-main", fallback.bg),
+    subAlt: pick("--bg-card", fallback.subAlt),
+    main: pick("--color-accent", fallback.main),
+    sub: pick("--color-text-untyped", fallback.sub),
+    text: pick("--color-text-active", fallback.text),
+    error: pick("--color-error", fallback.error),
   };
 }
 

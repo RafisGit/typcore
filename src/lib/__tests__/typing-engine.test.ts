@@ -503,18 +503,26 @@ describe("3-line viewport scroll & breakpoint alignment", () => {
 });
 
 describe("themes", () => {
-  it("provides at least 6 built-in themes with all required palette tokens", () => {
-    assert.ok(THEMES.length >= 6);
-    const ids = new Set(THEMES.map((t) => t.id));
-    assert.equal(ids.size, THEMES.length);
+  it("provides Monkeytype, Nordic Evergreen, and Retro Amber themes with complete tokens", () => {
+    assert.equal(THEMES.length, 3);
+    assert.deepEqual(
+      THEMES.map((t) => t.id),
+      ["monkeytype", "evergreen", "amber"]
+    );
     for (const theme of THEMES) {
-      assert.ok(theme.colors.bg.startsWith("#"));
-      assert.ok(theme.colors.main.startsWith("#"));
+      assert.ok(theme.colors.bgMain.startsWith("#"));
+      assert.ok(theme.colors.bgCard.startsWith("#"));
+      assert.ok(theme.colors.bgCardAlt.startsWith("#"));
+      assert.ok(theme.colors.accent.startsWith("#"));
+      assert.ok(theme.colors.secondary.startsWith("#"));
       assert.ok(theme.colors.caret.startsWith("#"));
-      assert.ok(theme.colors.sub.startsWith("#"));
-      assert.ok(theme.colors.text.startsWith("#"));
+      assert.ok(theme.colors.textTyped.startsWith("#"));
+      assert.ok(theme.colors.textActive.startsWith("#"));
+      assert.ok(theme.colors.textUntyped.startsWith("#"));
       assert.ok(theme.colors.error.startsWith("#"));
+      assert.ok(theme.colors.border.length > 0);
     }
+    assert.equal(getThemeById("serika-dark").id, "monkeytype");
     assert.equal(getThemeById("non-existent").id, THEMES[0].id);
   });
 });

@@ -154,30 +154,30 @@ export function ResultsView({
       aria-label="Typing test results"
       className="mx-auto flex w-full max-w-5xl flex-col gap-7 py-4"
     >
-      <div className="flex flex-col gap-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--sub-alt-color)]/85 p-6 sm:p-9">
+      <div className="flex flex-col gap-8 rounded-2xl border border-theme-border bg-bg-card p-6 transition-colors duration-200 sm:p-9">
         {/* Top metrics + telemetry chart grid */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[190px_1fr] lg:items-center lg:gap-10">
           {/* Primary hero metrics */}
           <div className="flex flex-row flex-wrap gap-8 lg:flex-col lg:gap-6">
             <div>
-              <p className="font-mono text-sm lowercase tracking-wide text-[var(--sub-color)]">
+              <p className="font-mono text-sm lowercase tracking-wide text-text-untyped">
                 wpm
               </p>
               <p
                 data-testid="result-net-wpm"
-                className="font-mono text-5xl font-bold leading-none tracking-tight text-[var(--main-color)] tabular-nums sm:text-6xl"
+                className="font-mono text-5xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-6xl"
               >
                 {result.netWpm}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-sm lowercase tracking-wide text-[var(--sub-color)]">
+              <p className="font-mono text-sm lowercase tracking-wide text-text-untyped">
                 acc
               </p>
               <p
                 data-testid="result-accuracy"
-                className="font-mono text-5xl font-bold leading-none tracking-tight text-[var(--main-color)] tabular-nums sm:text-6xl"
+                className="font-mono text-5xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-6xl"
               >
                 {result.accuracy}%
               </p>
@@ -185,76 +185,76 @@ export function ResultsView({
           </div>
 
           {/* Interactive Recharts analytics chart */}
-          <div className="min-w-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-color)]/45 p-4">
+          <div className="min-w-0 rounded-xl border border-theme-border bg-bg-card-alt p-4 transition-colors duration-200">
             <ResultsChart telemetry={result.telemetry} />
           </div>
         </div>
 
         {/* Secondary stats row */}
-        <div className="grid grid-cols-2 gap-x-8 gap-y-6 border-t border-[var(--border-subtle)] pt-6 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-6 border-t border-theme-border pt-6 sm:grid-cols-4">
           <div>
-            <p className="font-mono text-xs lowercase tracking-wide text-[var(--sub-color)]">
+            <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               raw
             </p>
             <p
               data-testid="result-raw-wpm"
-              className="mt-1 font-mono text-3xl font-semibold text-[var(--text-color)] tabular-nums"
+              className="mt-1 font-mono text-3xl font-semibold text-text-active tabular-nums"
             >
               {result.rawWpm}
             </p>
           </div>
 
           <div>
-            <p className="font-mono text-xs lowercase tracking-wide text-[var(--sub-color)]">
+            <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               consistency
             </p>
             <p
               data-testid="result-consistency"
-              className="mt-1 font-mono text-3xl font-semibold text-[var(--text-color)] tabular-nums"
+              className="mt-1 font-mono text-3xl font-semibold text-text-active tabular-nums"
             >
               {result.consistency}%
             </p>
           </div>
 
           <div>
-            <p className="font-mono text-xs lowercase tracking-wide text-[var(--sub-color)]">
+            <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               characters
             </p>
             <div
               data-testid="result-characters"
               className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-mono text-xl font-semibold tabular-nums sm:text-2xl"
             >
-              <span className="text-[var(--text-color)]" title="correct">
+              <span className="text-text-typed" title="correct">
                 {correct}
               </span>
-              <span className="text-[var(--sub-color)]">/</span>
-              <span className="text-[var(--error-color)]" title="incorrect">
+              <span className="text-text-untyped">/</span>
+              <span className="text-error" title="incorrect">
                 {incorrect}
               </span>
-              <span className="text-[var(--sub-color)]">/</span>
-              <span className="text-[var(--error-extra-color)]" title="extra">
+              <span className="text-text-untyped">/</span>
+              <span className="text-error-extra" title="extra">
                 {extra}
               </span>
-              <span className="text-[var(--sub-color)]">/</span>
-              <span className="text-[var(--sub-color)]" title="missed">
+              <span className="text-text-untyped">/</span>
+              <span className="text-text-untyped" title="missed">
                 {missed}
               </span>
             </div>
-            <p className="mt-1 font-mono text-[11px] text-[var(--sub-color)]">
+            <p className="mt-1 font-mono text-[11px] text-text-untyped">
               correct / incorrect / extra / missed
             </p>
           </div>
 
           <div>
-            <p className="font-mono text-xs lowercase tracking-wide text-[var(--sub-color)]">
+            <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               test type
             </p>
-            <p className="mt-1 font-mono text-lg font-medium text-[var(--text-color)]">
+            <p className="mt-1 font-mono text-lg font-medium text-text-active">
               {modeLabel}
             </p>
             <p
               data-testid="result-subtitle"
-              className="mt-0.5 font-mono text-xs text-[var(--sub-color)] tabular-nums"
+              className="mt-0.5 font-mono text-xs text-text-untyped tabular-nums"
             >
               {subtitle}
             </p>
@@ -265,10 +265,10 @@ export function ResultsView({
         {result.config.mode === "quote" && result.quoteAuthor && (
           <div
             data-testid="result-quote-attribution"
-            className="flex items-center justify-between border-t border-[var(--border-subtle)] pt-4 font-mono text-xs text-[var(--sub-color)]"
+            className="flex items-center justify-between border-t border-theme-border pt-4 font-mono text-xs text-text-untyped"
           >
             <span>quote attribution</span>
-            <span className="text-sm font-medium text-[var(--text-color)]">
+            <span className="text-sm font-medium text-secondary">
               — {result.quoteAuthor}
             </span>
           </div>
@@ -278,22 +278,22 @@ export function ResultsView({
         {sessionUser ? (
           <div
             data-testid="results-save-status"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-4 font-mono text-xs"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-theme-border pt-4 font-mono text-xs"
           >
             <div className="flex items-center gap-2.5">
               {saveStatus.status === "saving" && (
-                <span className="text-[var(--sub-color)]">
+                <span className="text-text-untyped">
                   saving score to your profile...
                 </span>
               )}
               {saveStatus.status === "saved" && (
                 <>
                   {saveStatus.isNewPersonalBest ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--main-color)]/15 px-3 py-1 font-semibold text-[var(--main-color)]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 font-semibold text-accent">
                       ★ new personal best!
                     </span>
                   ) : (
-                    <span className="text-[var(--text-color)]">
+                    <span className="text-text-active">
                       score saved to profile
                     </span>
                   )}
@@ -301,13 +301,13 @@ export function ResultsView({
               )}
               {saveStatus.status === "error" && (
                 <div className="flex items-center gap-3">
-                  <span className="text-[var(--error-color)]">
+                  <span className="text-error">
                     {saveStatus.errorMessage ?? "Could not save score."}
                   </span>
                   <button
                     type="button"
                     onClick={onRetrySave}
-                    className="rounded-md bg-[var(--bg-color)] px-2.5 py-1 text-[var(--text-color)] hover:text-[var(--main-color)] cursor-pointer"
+                    className="rounded-md bg-bg-card-alt px-2.5 py-1 text-text-active hover:text-accent cursor-pointer"
                   >
                     retry
                   </button>
@@ -317,7 +317,7 @@ export function ResultsView({
 
             <Link
               href="/profile"
-              className="text-[var(--sub-color)] transition-colors hover:text-[var(--main-color)]"
+              className="text-text-untyped transition-colors hover:text-accent"
             >
               view profile &rarr;
             </Link>
@@ -325,13 +325,13 @@ export function ResultsView({
         ) : (
           <div
             data-testid="results-guest-save-prompt"
-            className="flex flex-col justify-between gap-4 border-t border-[var(--border-subtle)] pt-5 sm:flex-row sm:items-center"
+            className="flex flex-col justify-between gap-4 border-t border-theme-border pt-5 sm:flex-row sm:items-center"
           >
             <div>
-              <p className="font-mono text-sm font-medium text-[var(--text-color)]">
+              <p className="font-mono text-sm font-medium text-text-active">
                 sign in to save this score ({result.netWpm} WPM)
               </p>
-              <p className="mt-0.5 font-mono text-xs text-[var(--sub-color)]">
+              <p className="mt-0.5 font-mono text-xs text-text-untyped">
                 Track personal bests across every mode and view your WPM history on /profile.
               </p>
             </div>
@@ -350,7 +350,7 @@ export function ResultsView({
           <button
             type="button"
             onClick={onNextTest}
-            className="inline-flex items-center gap-2.5 rounded-xl bg-[var(--sub-alt-color)] px-6 py-3 font-mono text-sm font-medium text-[var(--text-color)] ring-1 ring-[var(--border-subtle)] transition-all hover:bg-[var(--main-color)] hover:text-[var(--bg-color)] hover:ring-[var(--main-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--main-color)] cursor-pointer"
+            className="inline-flex items-center gap-2.5 rounded-xl bg-bg-card px-6 py-3 font-mono text-sm font-medium text-text-active ring-1 ring-theme-border transition-all hover:bg-accent hover:text-bg-main hover:ring-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -373,7 +373,7 @@ export function ResultsView({
             data-testid="share-result-button"
             disabled={shareState === "busy"}
             onClick={() => void handleCopyShareCard()}
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--sub-alt-color)] px-4 py-3 font-mono text-xs font-medium text-[var(--text-color)] ring-1 ring-[var(--border-subtle)] transition-all hover:text-[var(--main-color)] hover:ring-[var(--main-color)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--main-color)] disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-bg-card px-4 py-3 font-mono text-xs font-medium text-text-active ring-1 ring-theme-border transition-all hover:text-accent hover:ring-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -400,7 +400,7 @@ export function ResultsView({
             disabled={shareState === "busy"}
             onClick={() => void handleDownloadShareCard()}
             title="Download PNG Share Card"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--sub-alt-color)] px-3.5 py-3 font-mono text-xs text-[var(--sub-color)] ring-1 ring-[var(--border-subtle)] transition-all hover:text-[var(--text-color)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--main-color)] disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-bg-card px-3.5 py-3 font-mono text-xs text-text-untyped ring-1 ring-theme-border transition-all hover:text-text-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -420,20 +420,20 @@ export function ResultsView({
             data-testid="share-result-status"
             className={`font-mono text-xs ${
               shareState === "error"
-                ? "text-[var(--error-color)]"
-                : "text-[var(--main-color)]"
+                ? "text-error"
+                : "text-accent"
             }`}
           >
             {shareNote}
           </p>
         )}
-        <p className="font-mono text-xs text-[var(--sub-color)]">
+        <p className="font-mono text-xs text-text-untyped">
           press{" "}
-          <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+          <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
             tab
           </kbd>{" "}
           or{" "}
-          <kbd className="rounded bg-[var(--sub-alt-color)] px-1.5 py-0.5 text-[var(--text-color)]/80">
+          <kbd className="rounded border border-theme-border bg-bg-card px-1.5 py-0.5 text-text-active/85">
             esc
           </kbd>{" "}
           for next test
