@@ -20,20 +20,17 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 const appUrl =
-  process.env.NEXT_PUBLIC_APP_URL ??
-  process.env.AUTH_URL ??
-  "http://localhost:3000";
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.AUTH_URL ||
+  "https://typcore.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
-  title: {
-    default: "typcore — minimalist typing test",
-    template: "%s | typcore",
-  },
+  title: "typcore",
   description:
     "A fast, distraction-free minimalist typing test engine with live WPM telemetry, custom themes, quotes, and verified leaderboards.",
   openGraph: {
-    title: "typcore — minimalist typing test",
+    title: "typcore",
     description:
       "Test your typing speed with drift-free telemetry, smooth gliding caret, custom themes, and verified leaderboards.",
     type: "website",
@@ -42,7 +39,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "typcore — minimalist typing test",
+    title: "typcore",
     description:
       "Fast, distraction-free typing test with live WPM telemetry and verified leaderboards.",
   },

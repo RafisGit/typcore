@@ -10,7 +10,7 @@ import {
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
-  title: "Leaderboards — typcore",
+  title: "typcore",
   description:
     "Explore All-Time 15s, All-Time 60s, and Daily Top 50 verified typing speed leaderboards on typcore.",
 };

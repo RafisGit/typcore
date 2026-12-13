@@ -12,7 +12,7 @@ import {
 } from "@/lib/tutorial-progress";
 
 export const metadata: Metadata = {
-  title: "Learn Touch Typing — typcore",
+  title: "typcore",
   description:
     "Master touch typing from scratch with 12 progressive lessons, strict key drills, interactive finger-placement keyboard guides, and progress tracking.",
 };
