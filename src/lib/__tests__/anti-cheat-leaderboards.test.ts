@@ -1,5 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
 import {
   summarizeKeystrokeTimings,
   validateAntiCheat,
@@ -11,9 +14,12 @@ import {
   invalidateCacheKeys,
   MAX_MEMORY_CACHE_ENTRIES,
 } from "../cache.ts";
+import * as leaderboardMeta from "../leaderboard-meta.ts";
 import {
+  LEADERBOARD_TABS,
   getLeaderboardCacheKey,
   getLeaderboardData,
+  getTargetSecondsForLeaderboardTab,
   invalidateAllLeaderboards,
   isValidLeaderboardLanguage,
   isValidLeaderboardTab,
@@ -430,6 +436,21 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
     },
   }));
 
+  const pb30Rows = users.slice(0, 52).map((u, idx) => ({
+    userId: u.id,
+    mode: "time",
+    modeValue: "30",
+    bestWpm: 150 - idx,
+    updatedAt: new Date(today.getTime() - idx * 60_000),
+    user: u,
+    result: {
+      rawWpm: 155 - idx,
+      accuracy: 98,
+      consistency: 92,
+      createdAt: new Date(today.getTime() - idx * 60_000),
+    },
+  }));
+
   const pb60Rows = users.slice(0, 5).map((u, idx) => ({
     userId: u.id,
     mode: "time",
@@ -444,6 +465,12 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
       createdAt: new Date(today.getTime() - idx * 60_000),
     },
   }));
+
+  const pbPools: Record<string, typeof pb15Rows> = {
+    "15": pb15Rows,
+    "30": pb30Rows,
+    "60": pb60Rows,
+  };
 
   const dailyResults = [
     {
@@ -499,14 +526,14 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
   return {
     personalBest: {
       async findMany({ where, take }) {
-        const pool = where.modeValue === "15" ? pb15Rows : pb60Rows;
+        const pool = pbPools[where.modeValue] ?? pb60Rows;
         return [...pool]
           .sort((a, b) => b.bestWpm - a.bestWpm)
           .slice(0, take);
       },
       async findUnique({ where }) {
         const target = where.userId_mode_modeValue;
-        const pool = target.modeValue === "15" ? pb15Rows : pb60Rows;
+        const pool = pbPools[target.modeValue] ?? pb60Rows;
         const hit = pool.find(
           (r) =>
             r.userId === target.userId &&
@@ -522,7 +549,7 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
           : null;
       },
       async count({ where }) {
-        const pool = where.modeValue === "15" ? pb15Rows : pb60Rows;
+        const pool = pbPools[where.modeValue] ?? pb60Rows;
         return pool.filter((r) => {
           if (where.OR) {
             return where.OR.some((branch) => {
@@ -601,9 +628,18 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
 describe("Phase 5 leaderboards service", () => {
   it("validates tab identifiers and builds ranked All-Time and Daily Top 50 views", async () => {
     assert.equal(isValidLeaderboardTab("all-time-15s"), true);
+    assert.equal(isValidLeaderboardTab("all-time-30s"), true);
     assert.equal(isValidLeaderboardTab("all-time-60s"), true);
     assert.equal(isValidLeaderboardTab("daily-top-50"), true);
     assert.equal(isValidLeaderboardTab("invalid-tab"), false);
+    assert.deepEqual(
+      LEADERBOARD_TABS.map((t) => t.id),
+      ["all-time-15s", "all-time-30s", "all-time-60s", "daily-top-50"]
+    );
+    assert.equal(getTargetSecondsForLeaderboardTab("all-time-15s"), "15");
+    assert.equal(getTargetSecondsForLeaderboardTab("all-time-30s"), "30");
+    assert.equal(getTargetSecondsForLeaderboardTab("all-time-60s"), "60");
+    assert.equal(getTargetSecondsForLeaderboardTab("daily-top-50"), null);
 
     const today = new Date("2026-11-30T12:00:00.000Z");
     await invalidateAllLeaderboards(today);
@@ -619,6 +655,26 @@ describe("Phase 5 leaderboards service", () => {
     assert.equal(allTime15s.currentUserRank.inTop50, false);
     assert.equal(allTime15s.currentUserRank.rank, 52);
     assert.equal(allTime15s.currentUserRank.wpm, 109);
+
+    // All-Time 30s queries modeValue="30", hits DB cleanly, caches under lb:all-time-30s, and tracks outside-Top-50 rank
+    const allTime30sCold = await getLeaderboardData(db, "all-time-30s", "user_51", today);
+    assert.equal(allTime30sCold.tab, "all-time-30s");
+    assert.equal(allTime30sCold.cacheSource, "db");
+    assert.equal(allTime30sCold.entries.length, 50);
+    assert.equal(allTime30sCold.entries[0].modeValue, "30");
+    assert.equal(allTime30sCold.entries[0].wpm, 150);
+    assert.equal(allTime30sCold.currentUserRank?.inTop50, false);
+    assert.equal(allTime30sCold.currentUserRank?.rank, 51);
+    assert.equal(allTime30sCold.currentUserRank?.wpm, 100);
+
+    const allTime30sCached = await getLeaderboardData(db, "all-time-30s", "user_3", today);
+    assert.equal(allTime30sCached.cacheSource, "memory");
+    assert.equal(allTime30sCached.currentUserRank?.rank, 3);
+    assert.equal(allTime30sCached.currentUserRank?.inTop50, true);
+
+    await invalidateAllLeaderboards(today);
+    const allTime30sRevalidated = await getLeaderboardData(db, "all-time-30s", "user_3", today);
+    assert.equal(allTime30sRevalidated.cacheSource, "db");
 
     // Highlighted user inside All-Time 60s
     const allTime60s = await getLeaderboardData(db, "all-time-60s", "user_2", today);
@@ -761,6 +817,14 @@ describe("Phase 5 leaderboards service", () => {
       "lb:all-time-15s:python"
     );
     assert.equal(
+      getLeaderboardCacheKey("all-time-30s", today, "all"),
+      "lb:all-time-30s"
+    );
+    assert.equal(
+      getLeaderboardCacheKey("all-time-30s", today, "python"),
+      "lb:all-time-30s:python"
+    );
+    assert.equal(
       getLeaderboardCacheKey("daily-top-50", today, "sql"),
       "lb:daily-top-50:sql:2026-12-01"
     );
@@ -780,6 +844,19 @@ describe("Phase 5 leaderboards service", () => {
         isRankedEligible: true,
         createdAt: new Date(today.getTime() + 1000),
         user: { id: "u_py", username: "pydev", avatarUrl: null },
+      },
+      {
+        userId: "u_py30",
+        mode: "time",
+        modeValue: "30",
+        language: "python",
+        wpm: 104,
+        rawWpm: 108,
+        accuracy: 97,
+        consistency: 93,
+        isRankedEligible: true,
+        createdAt: new Date(today.getTime() + 1500),
+        user: { id: "u_py30", username: "py30dev", avatarUrl: null },
       },
       {
         userId: "u_eng",
@@ -865,6 +942,20 @@ describe("Phase 5 leaderboards service", () => {
     assert.equal(python15s.entries[0].language, "python+punct");
     assert.equal(python15s.currentUserRank?.rank, 1);
 
+    const python30s = await getLeaderboardData(
+      langDb,
+      "all-time-30s",
+      "u_py30",
+      today,
+      "python"
+    );
+    assert.equal(python30s.tab, "all-time-30s");
+    assert.equal(python30s.languageFilter, "python");
+    assert.equal(python30s.entries.length, 1);
+    assert.equal(python30s.entries[0].username, "py30dev");
+    assert.equal(python30s.entries[0].modeValue, "30");
+    assert.equal(python30s.currentUserRank?.rank, 1);
+
     const invalidFallback = await getLeaderboardData(
       langDb,
       "daily-top-50",
@@ -873,6 +964,136 @@ describe("Phase 5 leaderboards service", () => {
       "invalid-set" as unknown as "all"
     );
     assert.equal(invalidFallback.languageFilter, "all");
-    assert.equal(invalidFallback.entries.length, 2);
+    assert.equal(invalidFallback.entries.length, 3);
+  });
+
+  it("renders All-Time 30s tab, metadata, cache badge, and API URLs in LeaderboardsView UI", async () => {
+    assert.equal(
+      leaderboardMeta.buildLeaderboardRequestUrl("all-time-30s", "python", false),
+      "/api/leaderboards?tab=all-time-30s&lang=python&public=1"
+    );
+    assert.equal(
+      leaderboardMeta.buildLeaderboardRequestUrl("all-time-30s", "all", true),
+      "/api/leaderboards?tab=all-time-30s"
+    );
+
+    const cjsRequire = createRequire(import.meta.url);
+    const ts = cjsRequire("typescript") as typeof import("typescript");
+    const React = cjsRequire("react") as typeof import("react");
+    const { renderToStaticMarkup } = cjsRequire(
+      "react-dom/server"
+    ) as typeof import("react-dom/server");
+
+    const sourcePath = path.resolve(
+      process.cwd(),
+      "src/components/LeaderboardsView.tsx"
+    );
+    const sourceText = fs.readFileSync(sourcePath, "utf8");
+    const transpiled = ts.transpileModule(sourceText, {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2020,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    });
+
+    const moduleObj: { exports: Record<string, unknown> } = { exports: {} };
+    const customRequire = (specifier: string) => {
+      if (specifier === "react") return React;
+      if (specifier === "react/jsx-runtime") {
+        return cjsRequire("react/jsx-runtime");
+      }
+      if (specifier === "next/link") {
+        return {
+          __esModule: true,
+          default: ({
+            href,
+            children,
+            className,
+          }: {
+            href: string;
+            children?: import("react").ReactNode;
+            className?: string;
+          }) => React.createElement("a", { href, className }, children),
+        };
+      }
+      if (specifier === "@/lib/leaderboard-meta") return leaderboardMeta;
+      if (specifier === "./ThemeProvider") {
+        return { useTheme: () => ({ syncAccountBestWpm: () => {} }) };
+      }
+      if (specifier === "./ThemeSwitcher") {
+        return { ThemeSwitcher: () => null };
+      }
+      if (specifier === "./UserAvatar") {
+        return {
+          UserAvatar: ({ username }: { username: string }) =>
+            React.createElement("span", null, username),
+        };
+      }
+      return cjsRequire(specifier);
+    };
+
+    const runner = new Function(
+      "exports",
+      "require",
+      "module",
+      transpiled.outputText
+    );
+    runner(moduleObj.exports, customRequire, moduleObj);
+
+    const LeaderboardsView = moduleObj.exports.LeaderboardsView as React.ComponentType<{
+      initialData: leaderboardMeta.LeaderboardPayload;
+      isSignedIn: boolean;
+      databaseConfigured: boolean;
+      userBestWpm?: number;
+    }>;
+
+    const html = renderToStaticMarkup(
+      React.createElement(LeaderboardsView, {
+        isSignedIn: true,
+        databaseConfigured: true,
+        userBestWpm: 128,
+        initialData: {
+          tab: "all-time-30s",
+          languageFilter: "all",
+          cacheSource: "db",
+          generatedAt: "2026-12-14T10:00:00.000Z",
+          currentUserRank: {
+            rank: 1,
+            wpm: 128,
+            accuracy: 98,
+            inTop50: true,
+          },
+          entries: [
+            {
+              rank: 1,
+              userId: "u_30",
+              username: "sprint_30s",
+              avatarUrl: null,
+              wpm: 128,
+              rawWpm: 132,
+              accuracy: 98,
+              consistency: 93,
+              mode: "time",
+              modeValue: "30",
+              language: "english_200",
+              recordedAt: "2026-12-14T10:00:00.000Z",
+              isCurrentUser: true,
+            },
+          ],
+        },
+      })
+    );
+
+    assert.match(html, /<button[^>]*aria-selected="false"[^>]*data-testid="lb-tab-all-time-15s"/);
+    assert.match(html, /<button[^>]*aria-selected="true"[^>]*data-testid="lb-tab-all-time-30s"/);
+    assert.match(html, /<button[^>]*aria-selected="false"[^>]*data-testid="lb-tab-all-time-60s"/);
+    assert.match(html, /<button[^>]*aria-selected="false"[^>]*data-testid="lb-tab-daily-top-50"/);
+    assert.match(html, /All-Time 30s/);
+    assert.match(html, /Highest verified 30-second personal bests/);
+    assert.match(html, /cache:\s*db/);
+    assert.match(html, /sprint_30s/);
+    assert.match(html, />you</);
   });
 });

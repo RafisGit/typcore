@@ -63,6 +63,7 @@ import {
   type TypingEngineState,
   type WordCountOption,
 } from "@/lib/typing-engine";
+import { AdSlot } from "./AdSlot";
 import { HeaderUserMenu } from "./AuthButtons";
 import { ModeBar } from "./ModeBar";
 import type { ResultSaveStatus } from "./ResultsView";
@@ -1895,21 +1896,29 @@ export function TypingTest({
         </div>
 
         {status === "finished" && result ? (
-          <ResultsView
-            result={result}
-            onNextTest={() => resetTest()}
-            sessionUser={sessionUser}
-            oauthProviders={oauthProviders}
-            saveStatus={saveStatus}
-            onBeforeGuestOAuth={handleBeforeGuestOAuth}
-            onRetrySave={handleRetrySave}
-          />
+          <>
+            <ResultsView
+              result={result}
+              onNextTest={() => resetTest()}
+              sessionUser={sessionUser}
+              oauthProviders={oauthProviders}
+              saveStatus={saveStatus}
+              onBeforeGuestOAuth={handleBeforeGuestOAuth}
+              onRetrySave={handleRetrySave}
+            />
+            <AdSlot
+              placement="results-bottom"
+              isTypingActive={false}
+              className="mt-2"
+            />
+          </>
         ) : (
-          <section
-            aria-label="Typing test area"
-            onClick={focusInput}
-            className="relative w-full max-w-4xl cursor-text"
-          >
+          <>
+            <section
+              aria-label="Typing test area"
+              onClick={focusInput}
+              className="relative w-full max-w-4xl cursor-text"
+            >
             {/* Visually hidden input that stays focused for seamless typing */}
             <input
               ref={inputRef}
@@ -2054,7 +2063,14 @@ export function TypingTest({
                 <span>restart</span>
               </button>
             </div>
-          </section>
+            </section>
+            <AdSlot
+              placement="home-bottom"
+              isTypingActive={status === "running"}
+              onFocusRestore={focusInput}
+              className="mt-6"
+            />
+          </>
         )}
       </main>
 

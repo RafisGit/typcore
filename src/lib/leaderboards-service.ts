@@ -2,6 +2,8 @@ import { getCachedOrCompute, invalidateCacheKeys } from "./cache.ts";
 import {
   LEADERBOARD_LANGUAGE_FILTERS,
   LEADERBOARD_TABS,
+  getTargetSecondsForLeaderboardTab,
+  isValidLeaderboardTab,
   type LeaderboardEntry,
   type LeaderboardLanguageFilter,
   type LeaderboardPayload,
@@ -13,6 +15,8 @@ import { isValidWordLanguage, type WordLanguage } from "./test-config-meta.ts";
 export {
   LEADERBOARD_LANGUAGE_FILTERS,
   LEADERBOARD_TABS,
+  getTargetSecondsForLeaderboardTab,
+  isValidLeaderboardTab,
   type LeaderboardEntry,
   type LeaderboardLanguageFilter,
   type LeaderboardPayload,
@@ -64,14 +68,6 @@ export async function invalidateAllLeaderboards(now = new Date()): Promise<void>
     }
   }
   await invalidateCacheKeys(keys);
-}
-
-export function isValidLeaderboardTab(value: string | null): value is LeaderboardTab {
-  return (
-    value === "all-time-15s" ||
-    value === "all-time-60s" ||
-    value === "daily-top-50"
-  );
 }
 
 interface RawLeaderboardRow {
@@ -369,7 +365,7 @@ export async function getLeaderboardData(
         }));
       }
 
-      const targetSeconds = tab === "all-time-15s" ? "15" : "60";
+      const targetSeconds = getTargetSecondsForLeaderboardTab(tab) ?? "15";
 
       // Language-specific All-Time rankings evaluate each typist's best ranked run in that language set
       if (langVariants) {
@@ -603,7 +599,7 @@ export async function getLeaderboardData(
         };
       }
     } else if (langVariants) {
-      const targetSeconds = tab === "all-time-15s" ? "15" : "60";
+      const targetSeconds = getTargetSecondsForLeaderboardTab(tab) ?? "15";
       const userBest = await db.testResult.findFirst({
         where: {
           userId: currentUserId,
@@ -683,7 +679,7 @@ export async function getLeaderboardData(
         };
       }
     } else {
-      const targetSeconds = tab === "all-time-15s" ? "15" : "60";
+      const targetSeconds = getTargetSecondsForLeaderboardTab(tab) ?? "15";
       const userPb = await db.personalBest.findUnique({
         where: {
           userId_mode_modeValue: {

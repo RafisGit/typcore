@@ -5,24 +5,52 @@ import { getSafeSessionUser } from "@/auth";
 import { LeaderboardsView } from "@/components/LeaderboardsView";
 import {
   getLeaderboardData,
+  isValidLeaderboardLanguage,
+  isValidLeaderboardTab,
+  type LeaderboardLanguageFilter,
   type LeaderboardPayload,
+  type LeaderboardTab,
 } from "@/lib/leaderboards-service";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = {
   title: "typcore",
   description:
-    "Explore All-Time 15s, All-Time 60s, and Daily Top 50 verified typing speed leaderboards on typcore.",
+    "Explore All-Time 15s, All-Time 30s, All-Time 60s, and Daily Top 50 verified typing speed leaderboards on typcore.",
 };
 
-async function LeaderboardsLoader() {
+interface LeaderboardsSearchParams {
+  tab?: string | string[];
+  lang?: string | string[];
+}
+
+function firstParam(value: string | string[] | undefined): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+async function LeaderboardsLoader({
+  searchParams,
+}: {
+  searchParams: Promise<LeaderboardsSearchParams>;
+}) {
   await connection();
-  const sessionUser = await getSafeSessionUser({ includeBestWpm: true });
+  const [resolvedParams, sessionUser] = await Promise.all([
+    searchParams,
+    getSafeSessionUser({ includeBestWpm: true }),
+  ]);
+  const rawTab = firstParam(resolvedParams?.tab);
+  const rawLang = firstParam(resolvedParams?.lang);
+  const initialTab: LeaderboardTab = isValidLeaderboardTab(rawTab)
+    ? rawTab
+    : "all-time-15s";
+  const initialLang: LeaderboardLanguageFilter = isValidLeaderboardLanguage(rawLang)
+    ? rawLang
+    : "all";
   const dbReady = isDatabaseConfigured();
 
   let initialData: LeaderboardPayload = {
-    tab: "all-time-15s",
-    languageFilter: "all",
+    tab: initialTab,
+    languageFilter: initialLang,
     entries: [],
     currentUserRank: null,
     cacheSource: "db",
@@ -33,8 +61,10 @@ async function LeaderboardsLoader() {
     try {
       initialData = await getLeaderboardData(
         prisma,
-        "all-time-15s",
-        sessionUser?.id ?? null
+        initialTab,
+        sessionUser?.id ?? null,
+        new Date(),
+        initialLang
       );
     } catch {
       // Render gracefully with empty table when DB is unreachable
@@ -61,10 +91,14 @@ function LeaderboardsSkeleton() {
   );
 }
 
-export default function LeaderboardsPage() {
+export default function LeaderboardsPage({
+  searchParams,
+}: {
+  searchParams: Promise<LeaderboardsSearchParams>;
+}) {
   return (
     <Suspense fallback={<LeaderboardsSkeleton />}>
-      <LeaderboardsLoader />
+      <LeaderboardsLoader searchParams={searchParams} />
     </Suspense>
   );
 }

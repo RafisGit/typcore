@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import {
   LEADERBOARD_LANGUAGE_FILTERS,
   LEADERBOARD_TABS,
+  buildLeaderboardRequestUrl,
   formatLeaderboardLanguage,
+  getLeaderboardTabMeta,
   type LeaderboardLanguageFilter,
   type LeaderboardPayload,
   type LeaderboardTab,
@@ -102,11 +104,8 @@ export function LeaderboardsView({
     setErrorMsg(null);
 
     try {
-      const publicQuery = isSignedIn ? "" : "&public=1";
-      const langQuery =
-        nextLang !== "all" ? `&lang=${encodeURIComponent(nextLang)}` : "";
       const res = await fetch(
-        `/api/leaderboards?tab=${encodeURIComponent(nextTab)}${langQuery}${publicQuery}`,
+        buildLeaderboardRequestUrl(nextTab, nextLang, isSignedIn),
         isSignedIn ? { cache: "no-store" } : undefined
       );
       if (!res.ok) {
@@ -131,8 +130,7 @@ export function LeaderboardsView({
     await fetchLeaderboardView(activeTab, lang);
   };
 
-  const activeMeta =
-    LEADERBOARD_TABS.find((t) => t.id === activeTab) ?? LEADERBOARD_TABS[0];
+  const activeMeta = getLeaderboardTabMeta(activeTab);
 
   return (
     <div className="flex min-h-screen w-full flex-col justify-between px-4 py-6 sm:px-10 sm:py-8">
@@ -207,9 +205,10 @@ export function LeaderboardsView({
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  disabled={isLoading}
                   data-testid={`lb-tab-${tab.id}`}
                   onClick={() => void handleSelectTab(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
+                  className={`rounded-lg px-3 py-1.5 transition-colors cursor-pointer disabled:opacity-60 ${
                     selected
                       ? "bg-bg-card-alt text-accent font-semibold"
                       : "text-text-untyped hover:text-text-active"
