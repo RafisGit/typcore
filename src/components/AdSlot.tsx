@@ -99,13 +99,13 @@ export function AdSlot({
         data-testid={`ad-slot-${placement}`}
         data-ad-mode={resolved.mode}
         data-ad-suppressed={resolved.isSuppressed ? "true" : "false"}
-        className={`${dims.containerClassName} ${className} relative flex flex-col justify-center rounded-xl border border-theme-border bg-bg-card/85 p-2 transition-[opacity,border-color,background-color] duration-200 ${
+        className={`${dims.containerClassName} ${className} relative flex flex-col justify-center rounded-xl border border-theme-border bg-bg-card/85 px-2 py-1.5 transition-[opacity,border-color,background-color] duration-200 ${
           resolved.isSuppressed
             ? "pointer-events-none select-none opacity-0"
             : "opacity-100"
         }`}
       >
-        <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5 font-mono text-[10px] text-text-untyped">
+        <div className="mb-1 flex items-center justify-between gap-2 px-0.5 font-mono text-[10px] leading-none text-text-untyped">
           <span className="inline-flex items-center gap-1.5 uppercase tracking-wider">
             <span
               aria-hidden="true"

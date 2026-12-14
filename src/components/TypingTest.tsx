@@ -1784,7 +1784,9 @@ export function TypingTest({
     <div
       ref={rootRef}
       data-focus-mode="false"
-      className="flex min-h-screen w-full flex-col justify-between px-4 py-6 sm:px-10 sm:py-8"
+      className={`flex min-h-screen w-full flex-col justify-between px-4 sm:px-10 ${
+        status === "finished" ? "py-3 sm:py-4" : "py-6 sm:py-8"
+      }`}
     >
       {/* Minimal header */}
       <header className="focus-chrome mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -1841,7 +1843,11 @@ export function TypingTest({
       </header>
 
       {/* Main centered workspace */}
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center py-6">
+      <main
+        className={`mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center ${
+          status === "finished" ? "py-1 sm:py-2" : "py-6"
+        }`}
+      >
         {pendingBanner && (
           <div
             data-testid="pending-score-saved-banner"
@@ -1879,7 +1885,11 @@ export function TypingTest({
           </div>
         )}
 
-        <div className="focus-chrome mb-8 flex w-full justify-center sm:mb-10">
+        <div
+          className={`focus-chrome flex w-full justify-center ${
+            status === "finished" ? "mb-2 sm:mb-3" : "mb-8 sm:mb-10"
+          }`}
+        >
           <ModeBar
             config={config}
             onSelectMode={handleSelectMode}

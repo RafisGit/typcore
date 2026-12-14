@@ -157,32 +157,32 @@ export function ResultsView({
   return (
     <section
       aria-label="Typing test results"
-      className="mx-auto flex w-full max-w-5xl flex-col gap-7 py-4"
+      className="mx-auto flex w-full max-w-5xl flex-col gap-3.5 py-0 sm:gap-4"
     >
-      <div className="flex flex-col gap-8 rounded-2xl border border-theme-border bg-bg-card p-6 transition-colors duration-200 sm:p-9">
+      <div className="flex flex-col gap-3.5 rounded-2xl border border-theme-border bg-bg-card p-4 transition-colors duration-200 sm:gap-4 sm:p-5">
         {/* Top metrics + telemetry chart grid */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[190px_1fr] lg:items-center lg:gap-10">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[175px_1fr] lg:items-center lg:gap-8">
           {/* Primary hero metrics */}
-          <div className="flex flex-row flex-wrap gap-8 lg:flex-col lg:gap-6">
+          <div className="flex flex-row flex-wrap gap-6 lg:flex-col lg:gap-4">
             <div>
-              <p className="font-mono text-sm lowercase tracking-wide text-text-untyped">
+              <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
                 wpm
               </p>
               <p
                 data-testid="result-net-wpm"
-                className="font-mono text-5xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-6xl"
+                className="font-mono text-4xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-5xl"
               >
                 {result.netWpm}
               </p>
             </div>
 
             <div>
-              <p className="font-mono text-sm lowercase tracking-wide text-text-untyped">
+              <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
                 acc
               </p>
               <p
                 data-testid="result-accuracy"
-                className="font-mono text-5xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-6xl"
+                className="font-mono text-4xl font-bold leading-none tracking-tight text-accent tabular-nums sm:text-5xl"
               >
                 {result.accuracy}%
               </p>
@@ -190,20 +190,20 @@ export function ResultsView({
           </div>
 
           {/* Interactive Recharts analytics chart */}
-          <div className="min-w-0 rounded-xl border border-theme-border bg-bg-card-alt p-4 transition-colors duration-200">
+          <div className="min-w-0 rounded-xl border border-theme-border bg-bg-card-alt p-2.5 transition-colors duration-200 sm:p-3">
             <ResultsChart telemetry={result.telemetry} />
           </div>
         </div>
 
         {/* Secondary stats row */}
-        <div className="grid grid-cols-2 gap-x-8 gap-y-6 border-t border-theme-border pt-6 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-theme-border pt-3 sm:grid-cols-4">
           <div>
             <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               raw
             </p>
             <p
               data-testid="result-raw-wpm"
-              className="mt-1 font-mono text-3xl font-semibold text-text-active tabular-nums"
+              className="mt-0.5 font-mono text-2xl font-semibold text-text-active tabular-nums"
             >
               {result.rawWpm}
             </p>
@@ -215,7 +215,7 @@ export function ResultsView({
             </p>
             <p
               data-testid="result-consistency"
-              className="mt-1 font-mono text-3xl font-semibold text-text-active tabular-nums"
+              className="mt-0.5 font-mono text-2xl font-semibold text-text-active tabular-nums"
             >
               {result.consistency}%
             </p>
@@ -227,7 +227,7 @@ export function ResultsView({
             </p>
             <div
               data-testid="result-characters"
-              className="mt-1 flex flex-wrap items-baseline gap-x-1.5 font-mono text-xl font-semibold tabular-nums sm:text-2xl"
+              className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 font-mono text-xl font-semibold tabular-nums"
             >
               <span className="text-text-typed" title="correct">
                 {correct}
@@ -245,7 +245,7 @@ export function ResultsView({
                 {missed}
               </span>
             </div>
-            <p className="mt-1 font-mono text-[11px] text-text-untyped">
+            <p className="mt-0.5 font-mono text-[10px] text-text-untyped">
               correct / incorrect / extra / missed
             </p>
           </div>
@@ -254,12 +254,12 @@ export function ResultsView({
             <p className="font-mono text-xs lowercase tracking-wide text-text-untyped">
               test type
             </p>
-            <p className="mt-1 font-mono text-lg font-medium text-text-active">
+            <p className="mt-0.5 font-mono text-base font-medium text-text-active sm:text-lg">
               {modeLabel}
             </p>
             <p
               data-testid="result-subtitle"
-              className="mt-0.5 font-mono text-xs text-text-untyped tabular-nums"
+              className="mt-0.5 font-mono text-[11px] text-text-untyped tabular-nums"
             >
               {subtitle}
             </p>
@@ -270,7 +270,7 @@ export function ResultsView({
         {result.config.mode === "quote" && result.quoteAuthor && (
           <div
             data-testid="result-quote-attribution"
-            className="flex items-center justify-between border-t border-theme-border pt-4 font-mono text-xs text-text-untyped"
+            className="flex items-center justify-between border-t border-theme-border pt-2.5 font-mono text-xs text-text-untyped"
           >
             <span>quote attribution</span>
             <span className="text-sm font-medium text-secondary">
@@ -283,7 +283,7 @@ export function ResultsView({
         {sessionUser ? (
           <div
             data-testid="results-save-status"
-            className="flex flex-wrap items-center justify-between gap-3 border-t border-theme-border pt-4 font-mono text-xs"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-theme-border pt-2.5 font-mono text-xs"
           >
             <div className="flex items-center gap-2.5">
               {saveStatus.status === "saving" && (
@@ -330,13 +330,13 @@ export function ResultsView({
         ) : (
           <div
             data-testid="results-guest-save-prompt"
-            className="flex flex-col justify-between gap-4 border-t border-theme-border pt-5 sm:flex-row sm:items-center"
+            className="flex flex-col justify-between gap-3 border-t border-theme-border pt-3 sm:flex-row sm:items-center"
           >
             <div>
               <p className="font-mono text-sm font-medium text-text-active">
                 sign in to save this score ({result.netWpm} WPM)
               </p>
-              <p className="mt-0.5 font-mono text-xs text-text-untyped">
+              <p className="mt-0.5 font-mono text-[11px] text-text-untyped">
                 Track personal bests across every mode and view your WPM history on /profile.
               </p>
             </div>
@@ -350,12 +350,12 @@ export function ResultsView({
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-3">
-        <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={onNextTest}
-            className="inline-flex items-center gap-2.5 rounded-xl bg-bg-card px-6 py-3 font-mono text-sm font-medium text-text-active ring-1 ring-theme-border transition-all hover:bg-accent hover:text-bg-main hover:ring-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-bg-card px-5 py-2 font-mono text-sm font-medium text-text-active ring-1 ring-theme-border transition-all hover:bg-accent hover:text-bg-main hover:ring-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:py-2.5 cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -378,7 +378,7 @@ export function ResultsView({
             data-testid="share-result-button"
             disabled={shareState === "busy"}
             onClick={() => void handleCopyShareCard()}
-            className="inline-flex items-center gap-2 rounded-xl bg-bg-card px-4 py-3 font-mono text-xs font-medium text-text-active ring-1 ring-theme-border transition-all hover:text-accent hover:ring-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-bg-card px-4 py-2 font-mono text-xs font-medium text-text-active ring-1 ring-theme-border transition-all hover:text-accent hover:ring-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 sm:py-2.5 cursor-pointer"
           >
             <svg
               aria-hidden="true"
@@ -405,7 +405,7 @@ export function ResultsView({
             disabled={shareState === "busy"}
             onClick={() => void handleDownloadShareCard()}
             title="Download PNG Share Card"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-bg-card px-3.5 py-3 font-mono text-xs text-text-untyped ring-1 ring-theme-border transition-all hover:text-text-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-bg-card px-3.5 py-2 font-mono text-xs text-text-untyped ring-1 ring-theme-border transition-all hover:text-text-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60 sm:py-2.5 cursor-pointer"
           >
             <svg
               aria-hidden="true"

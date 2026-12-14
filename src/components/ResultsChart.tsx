@@ -97,7 +97,7 @@ export function ResultsChart({ telemetry }: ResultsChartProps) {
     return (
       <div
         data-testid="results-chart-empty"
-        className="flex h-[210px] w-full items-center justify-center rounded-xl border border-theme-border bg-bg-card-alt font-mono text-xs text-text-untyped"
+        className="flex h-[150px] w-full items-center justify-center rounded-xl border border-theme-border bg-bg-card-alt font-mono text-xs text-text-untyped sm:h-[164px]"
       >
         No per-second telemetry recorded for this run.
       </div>
@@ -106,7 +106,7 @@ export function ResultsChart({ telemetry }: ResultsChartProps) {
 
   return (
     <div data-testid="results-chart" className="w-full">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-text-untyped">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-text-untyped">
         <span>wpm over time</span>
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
@@ -126,13 +126,13 @@ export function ResultsChart({ telemetry }: ResultsChartProps) {
         </div>
       </div>
 
-      <div className="h-[220px] w-full sm:h-[250px]">
+      <div className="h-[150px] w-full sm:h-[164px]">
         <ResponsiveContainer
           width="100%"
           height="100%"
           minWidth={0}
-          minHeight={200}
-          initialDimension={{ width: 640, height: 220 }}
+          minHeight={145}
+          initialDimension={{ width: 640, height: 164 }}
         >
           <ComposedChart
             data={chartData}
