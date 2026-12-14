@@ -7,6 +7,7 @@ import {
   resolveOrCreateOAuthUser,
   sanitizeAvatarUrl,
 } from "@/lib/oauth-service";
+import { MIN_MILESTONE_UNLOCK_ACCURACY } from "@/lib/themes";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 
 export interface AuthUserSummary {
@@ -221,7 +222,11 @@ export async function getSafeSessionUser(
             _max: { bestWpm: true },
           }),
           prisma.testResult.aggregate({
-            where: { userId: session.user.id },
+            where: {
+              userId: session.user.id,
+              isRankedEligible: true,
+              accuracy: { gte: MIN_MILESTONE_UNLOCK_ACCURACY },
+            },
             _max: { wpm: true },
           }),
         ]);

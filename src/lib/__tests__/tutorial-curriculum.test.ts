@@ -4,24 +4,34 @@ import {
   FINGER_LEGEND_ORDER,
   QWERTY_KEYBOARD_ROWS,
   TUTORIAL_LESSONS,
+  applyTutorialInputAction,
   assertValidLessonTokens,
   generateLessonContent,
   getAllowedCharsForLesson,
   getFingerInstruction,
   getKeySpecForChar,
+  getTutorialGuideState,
   isTokenAllowedForLesson,
 } from "../tutorial-curriculum.ts";
 import {
+  TUTORIAL_STRICT_MODE_STORAGE_KEY,
+  buildPerLessonHistoryRows,
   createEmptyTutorialProgress,
   extractTutorialProgressFromPreferences,
   getUserTutorialProgress,
   isLessonUnlocked,
+  loadLocalTutorialStrictMode,
   mergeTutorialProgress,
   recordLessonAttempt,
   sanitizeTutorialProgress,
+  saveLocalTutorialStrictMode,
   saveUserTutorialProgress,
   type TutorialProgressDatabaseClient,
 } from "../tutorial-progress.ts";
+import {
+  createEngineState,
+  findFirstTypoInWord,
+} from "../typing-engine.ts";
 
 function makeDeterministicRng(seed = 1337): () => number {
   let state = seed >>> 0;
@@ -378,5 +388,194 @@ describe("tutorial progress persistence & unlock state", () => {
       extractTutorialProgressFromPreferences(storedPrefs).lessons[1]?.bestAccuracy,
       97
     );
+  });
+
+  it("detects exact first typo position across multiple errors and extra characters", () => {
+    assert.equal(findFirstTypoInWord("asdfg", ""), null);
+    assert.equal(findFirstTypoInWord("asdfg", "asd"), null);
+
+    const single = findFirstTypoInWord("asdfg", "axdfg");
+    assert.deepEqual(single, {
+      index: 1,
+      position: 2,
+      expectedChar: "s",
+      actualChar: "x",
+      errorCount: 1,
+      isExtraOnly: false,
+    });
+
+    const multi = findFirstTypoInWord("asdfg", "axcy");
+    assert.deepEqual(multi, {
+      index: 1,
+      position: 2,
+      expectedChar: "s",
+      actualChar: "x",
+      errorCount: 3,
+      isExtraOnly: false,
+    });
+
+    const extraOnly = findFirstTypoInWord("sad", "sadxy");
+    assert.deepEqual(extraOnly, {
+      index: 3,
+      position: 4,
+      expectedChar: null,
+      actualChar: "x",
+      errorCount: 2,
+      isExtraOnly: true,
+    });
+
+    const engine = createEngineState(["asdfg", "fads"]);
+    engine.typedWords[0] = "axcy";
+    const midWordGuide = getTutorialGuideState(engine, { strictMode: false });
+    assert.equal(midWordGuide.nextKey, "g");
+    assert.equal(midWordGuide.isErrorStop, false);
+    assert.match(midWordGuide.calloutText ?? "", /position 2/i);
+
+    engine.typedWords[0] = "axcyz";
+    const endWordGuide = getTutorialGuideState(engine, { strictMode: false });
+    assert.equal(endWordGuide.nextKey, "Backspace");
+    assert.equal(endWordGuide.isErrorStop, true);
+    assert.match(endWordGuide.calloutText ?? "", /position 2.*S.*X/i);
+  });
+
+  it("enforces Strict / Stop-on-Error without blocking default beginner mode", () => {
+    // Permissive default (strictMode: false) lets user keep typing past typos and Space-skip
+    const loose = createEngineState(["sad", "fad"]);
+    applyTutorialInputAction(loose, { type: "char", char: "s" }, { strictMode: false });
+    applyTutorialInputAction(loose, { type: "char", char: "x" }, { strictMode: false });
+    const continued = applyTutorialInputAction(
+      loose,
+      { type: "char", char: "d" },
+      { strictMode: false }
+    );
+    assert.equal(continued.didMutate, true);
+    assert.equal(continued.blockedByStrict, false);
+    assert.equal(loose.typedWords[0], "sxd");
+
+    // Strict Mode records the first wrong glyph visually, then blocks forward progress until Backspaced
+    const strict = createEngineState(["sad", "fad"]);
+    applyTutorialInputAction(strict, { type: "char", char: "s" }, { strictMode: true });
+    const typoStep = applyTutorialInputAction(
+      strict,
+      { type: "char", char: "x" },
+      { strictMode: true }
+    );
+    assert.equal(typoStep.didMutate, true);
+    assert.equal(typoStep.blockedByStrict, false);
+    assert.equal(typoStep.typo?.position, 2);
+
+    const blockedChar = applyTutorialInputAction(
+      strict,
+      { type: "char", char: "d" },
+      { strictMode: true }
+    );
+    assert.equal(blockedChar.didMutate, false);
+    assert.equal(blockedChar.blockedByStrict, true);
+    assert.equal(blockedChar.strictReason, "unfixed_typo");
+    assert.equal(strict.typedWords[0], "sx");
+
+    const blockedSpaceOnError = applyTutorialInputAction(
+      strict,
+      { type: "space" },
+      { strictMode: true }
+    );
+    assert.equal(blockedSpaceOnError.blockedByStrict, true);
+    assert.equal(strict.currentWordIndex, 0);
+
+    // Backspacing repairs the divergence and unlocks typing + finishing cleanly
+    const fixedBksp = applyTutorialInputAction(
+      strict,
+      { type: "backspace", wholeWord: false },
+      { strictMode: true }
+    );
+    assert.equal(fixedBksp.didMutate, true);
+    assert.equal(fixedBksp.typo, null);
+    assert.equal(strict.typedWords[0], "s");
+
+    // Premature Space before finishing "sad" is also blocked in Strict Mode
+    const prematureSpace = applyTutorialInputAction(
+      strict,
+      { type: "space" },
+      { strictMode: true }
+    );
+    assert.equal(prematureSpace.blockedByStrict, true);
+    assert.equal(prematureSpace.strictReason, "incomplete_word");
+    const incompleteGuide = getTutorialGuideState(strict, {
+      strictMode: true,
+      strictReason: prematureSpace.strictReason,
+    });
+    assert.equal(incompleteGuide.nextKey, "a");
+    assert.equal(incompleteGuide.isErrorStop, true);
+
+    applyTutorialInputAction(strict, { type: "char", char: "a" }, { strictMode: true });
+    applyTutorialInputAction(strict, { type: "char", char: "d" }, { strictMode: true });
+    const advSpace = applyTutorialInputAction(strict, { type: "space" }, { strictMode: true });
+    assert.equal(advSpace.blockedByStrict, false);
+    assert.equal(strict.currentWordIndex, 1);
+
+    for (const ch of "fad") {
+      const res = applyTutorialInputAction(
+        strict,
+        { type: "char", char: ch },
+        { strictMode: true }
+      );
+      assert.equal(res.blockedByStrict, false);
+      if (ch === "d") assert.equal(res.completedTest, true);
+    }
+  });
+
+  it("builds 12-row per-lesson history summaries and persists strict mode cleanly", () => {
+    let state = createEmptyTutorialProgress();
+    state = recordLessonAttempt(state, {
+      lessonId: 1,
+      wpm: 36,
+      accuracy: 92,
+      nowIso: "2026-12-13T10:00:00.000Z",
+    }).nextState;
+    state = recordLessonAttempt(state, {
+      lessonId: 2,
+      wpm: 28,
+      accuracy: 75,
+      nowIso: "2026-12-13T10:05:00.000Z",
+    }).nextState;
+
+    const rows = buildPerLessonHistoryRows(state);
+    assert.equal(rows.length, 12);
+    assert.equal(rows[0].completed, true);
+    assert.equal(rows[0].bestWpm, 36);
+    assert.equal(rows[0].bestAccuracy, 92);
+    assert.equal(rows[0].attempts, 1);
+    assert.equal(rows[1].unlocked, true);
+    assert.equal(rows[1].completed, false);
+    assert.equal(rows[1].bestWpm, 0);
+    assert.equal(rows[1].bestAccuracy, 75);
+    assert.equal(rows[2].unlocked, false);
+
+    // SSR fallback returns false safely
+    assert.equal(loadLocalTutorialStrictMode(), false);
+
+    const mockStorage = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => mockStorage.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          mockStorage.set(k, v);
+        },
+      },
+    };
+    try {
+      saveLocalTutorialStrictMode(true);
+      assert.equal(mockStorage.get(TUTORIAL_STRICT_MODE_STORAGE_KEY), "true");
+      assert.equal(loadLocalTutorialStrictMode(), true);
+      saveLocalTutorialStrictMode(false);
+      assert.equal(loadLocalTutorialStrictMode(), false);
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = prevWindow;
+      }
+    }
   });
 });

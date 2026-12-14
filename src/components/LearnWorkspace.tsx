@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   memo,
@@ -22,8 +23,10 @@ import { soundEngine } from "@/lib/sound";
 import {
   LESSON_MIN_ACCURACY,
   TUTORIAL_LESSONS,
+  applyTutorialInputAction,
   generateLessonContent,
   getAllowedCharsForLesson,
+  getTutorialGuideState,
   getTutorialLesson,
   type TutorialLessonDefinition,
 } from "@/lib/tutorial-curriculum";
@@ -31,16 +34,18 @@ import {
   createEmptyTutorialProgress,
   isLessonUnlocked,
   loadLocalTutorialProgress,
+  loadLocalTutorialStrictMode,
   mergeTutorialProgress,
   recordLessonAttempt,
   saveLocalTutorialProgress,
+  saveLocalTutorialStrictMode,
   type TutorialProgressState,
 } from "@/lib/tutorial-progress";
 import {
-  applyInputAction,
   calculateTestResult,
   countCorrectCharsForWpm,
   createEngineState,
+  findFirstTypoInWord,
   getWordCharacterTokens,
   type KeyInputAction,
   type TelemetrySnapshot,
@@ -52,11 +57,17 @@ import { computeViewportScrollState } from "@/lib/viewport-scroll";
 import { HeaderUserMenu } from "./AuthButtons";
 import {
   LiveFingerKeyboardGuide,
+  type GuideTypoCue,
   type LiveKeyboardGuideHandle,
 } from "./FingerKeyboardGuide";
 import { SoundSwitcher } from "./SoundSwitcher";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
+
+const LessonHistoryModal = dynamic(
+  () => import("./LessonHistoryModal").then((mod) => mod.LessonHistoryModal),
+  { ssr: false }
+);
 
 type LessonRunStatus = "idle" | "running" | "finished";
 
@@ -81,18 +92,11 @@ function syncHiddenInputSentinel(el: HTMLInputElement | null): void {
   }
 }
 
-function computeExpectedKey(engine: TypingEngineState): string | null {
-  const idx = engine.currentWordIndex;
-  if (idx >= engine.words.length) return null;
-  const target = engine.words[idx];
-  const typed = engine.typedWords[idx] ?? "";
-  if (typed.length >= target.length) {
-    if (typed !== target) {
-      return "Backspace";
-    }
-    return idx < engine.words.length - 1 ? " " : null;
-  }
-  return target[typed.length] ?? null;
+function toGuideTypoCue(
+  calloutText: string | null,
+  isErrorStop: boolean
+): GuideTypoCue | null {
+  return calloutText ? { message: calloutText, isErrorStop } : null;
 }
 
 function getLessonTestConfig(): TestConfig {
@@ -157,6 +161,8 @@ export function LearnWorkspace({
   const [includeSemicolonL4, setIncludeSemicolonL4] = useState<boolean>(false);
   const [includePunctuationL10, setIncludePunctuationL10] =
     useState<boolean>(true);
+  const [strictMode, setStrictMode] = useState<boolean>(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const [runState, setRunState] = useState<{
     sessionId: number;
     lessonId: number;
@@ -190,6 +196,8 @@ export function LearnWorkspace({
   const activeLessonIdRef = useRef<number>(initialLessonId);
   const includeSemicolonL4Ref = useRef<boolean>(false);
   const includePunctuationL10Ref = useRef<boolean>(true);
+  const strictModeRef = useRef<boolean>(false);
+  const isHistoryOpenRef = useRef<boolean>(false);
   const progressRef = useRef<TutorialProgressState>(progress);
   const startPerfRef = useRef<number | null>(null);
   const rafIdRef = useRef<number | null>(null);
@@ -244,7 +252,7 @@ export function LearnWorkspace({
   );
 
   const focusInput = useCallback(() => {
-    if (statusRef.current === "finished") return;
+    if (statusRef.current === "finished" || isHistoryOpenRef.current) return;
     if (blurGraceTimerRef.current !== null) {
       window.clearTimeout(blurGraceTimerRef.current);
       blurGraceTimerRef.current = null;
@@ -290,20 +298,26 @@ export function LearnWorkspace({
     const typed = engine.typedWords[wordIdx] ?? "";
     const isSubmitted = wordIdx < engine.currentWordIndex;
 
+    const isActiveWord = wordIdx === engine.currentWordIndex;
     const { tokens, hasError } = getWordCharacterTokens(
       target,
       typed,
       isSubmitted
     );
+    const activeTypo = isActiveWord ? findFirstTypoInWord(target, typed) : null;
 
-    wordEl.dataset.active =
-      wordIdx === engine.currentWordIndex ? "true" : "false";
+    wordEl.dataset.active = isActiveWord ? "true" : "false";
     wordEl.dataset.error = hasError && isSubmitted ? "true" : "false";
 
     for (let i = 0; i < target.length; i++) {
       const span = wordEl.children[i] as HTMLElement | undefined;
       if (span) {
         span.dataset.state = tokens[i].state;
+        if (activeTypo && i === activeTypo.index) {
+          span.dataset.firstTypo = "true";
+        } else {
+          delete span.dataset.firstTypo;
+        }
       }
     }
 
@@ -313,15 +327,24 @@ export function LearnWorkspace({
 
     for (let i = target.length; i < tokens.length; i++) {
       const existing = wordEl.children[i] as HTMLElement | undefined;
+      const isFirstTypo = Boolean(activeTypo && i === activeTypo.index);
       if (existing) {
         if (existing.textContent !== tokens[i].char) {
           existing.textContent = tokens[i].char;
         }
         existing.dataset.state = "extra";
+        if (isFirstTypo) {
+          existing.dataset.firstTypo = "true";
+        } else {
+          delete existing.dataset.firstTypo;
+        }
       } else {
         const extraSpan = document.createElement("span");
         extraSpan.className = "char leading-[1.35]";
         extraSpan.dataset.state = "extra";
+        if (isFirstTypo) {
+          extraSpan.dataset.firstTypo = "true";
+        }
         extraSpan.textContent = tokens[i].char;
         wordEl.appendChild(extraSpan);
       }
@@ -603,6 +626,10 @@ export function LearnWorkspace({
       hasHydratedStorageRef.current = true;
 
       const local = loadLocalTutorialProgress();
+      const storedStrict = loadLocalTutorialStrictMode();
+      strictModeRef.current = storedStrict;
+      setStrictMode(storedStrict);
+
       const serverBase =
         initialServerProgress ?? createEmptyTutorialProgress();
       const merged = mergeTutorialProgress(local, serverBase);
@@ -626,6 +653,15 @@ export function LearnWorkspace({
         isLessonUnlocked(merged, merged.currentLessonId)
       ) {
         startLesson(merged.currentLessonId);
+      } else if (storedStrict && statusRef.current !== "finished") {
+        const guideState = getTutorialGuideState(engineRef.current, {
+          strictMode: storedStrict,
+        });
+        guideRef.current?.step(
+          guideState.nextKey,
+          undefined,
+          toGuideTypoCue(guideState.calloutText, guideState.isErrorStop)
+        );
       }
     });
 
@@ -662,13 +698,71 @@ export function LearnWorkspace({
     focusInput();
   }, [focusInput, persistProgressRemote]);
 
+  const handleToggleStrictMode = useCallback(() => {
+    const nextStrict = !strictModeRef.current;
+    strictModeRef.current = nextStrict;
+    setStrictMode(nextStrict);
+    saveLocalTutorialStrictMode(nextStrict);
+    if (statusRef.current !== "finished") {
+      const guideState = getTutorialGuideState(engineRef.current, {
+        strictMode: nextStrict,
+      });
+      guideRef.current?.step(
+        guideState.nextKey,
+        undefined,
+        toGuideTypoCue(guideState.calloutText, guideState.isErrorStop)
+      );
+    }
+    focusInput();
+  }, [focusInput]);
+
+  const handleOpenHistory = useCallback(() => {
+    isHistoryOpenRef.current = true;
+    setIsHistoryOpen(true);
+  }, []);
+
+  const handleCloseHistory = useCallback(() => {
+    isHistoryOpenRef.current = false;
+    setIsHistoryOpen(false);
+    window.requestAnimationFrame(() => {
+      focusInput();
+    });
+  }, [focusInput]);
+
   const handleEngineAction = useCallback(
     (action: KeyInputAction): boolean => {
-      if (statusRef.current === "finished") return false;
+      if (statusRef.current === "finished" || isHistoryOpenRef.current) {
+        return false;
+      }
 
       const engine = engineRef.current;
-      const outcome = applyInputAction(engine, action, "custom");
-      const didMutate = outcome.affectedWordIndices.length > 0;
+      const outcome = applyTutorialInputAction(engine, action, {
+        strictMode: strictModeRef.current,
+      });
+
+      if (outcome.blockedByStrict) {
+        soundEngine.play("error");
+        const guideState = getTutorialGuideState(engine, {
+          strictMode: strictModeRef.current,
+          strictReason: outcome.strictReason,
+        });
+        const flashChar =
+          action.type === "space"
+            ? " "
+            : action.type === "char"
+              ? action.char
+              : "Backspace";
+        guideRef.current?.step(
+          guideState.nextKey,
+          { char: flashChar, hadError: true },
+          toGuideTypoCue(guideState.calloutText, guideState.isErrorStop)
+        );
+        markCaretBurst();
+        updateCaretAndScroll();
+        return false;
+      }
+
+      const didMutate = outcome.didMutate;
 
       if (action.type === "char" && outcome.hadError && didMutate) {
         totalErrorsRef.current += 1;
@@ -706,6 +800,14 @@ export function LearnWorkspace({
         syncWordDom(wordIdx);
       }
 
+      const guideState = getTutorialGuideState(engine, {
+        strictMode: strictModeRef.current,
+      });
+      const typoCue = toGuideTypoCue(
+        guideState.calloutText,
+        guideState.isErrorStop
+      );
+
       if (didMutate) {
         markCaretBurst();
         updateCaretAndScroll();
@@ -720,9 +822,9 @@ export function LearnWorkspace({
               : "words";
           liveProgressRef.current.textContent = `${doneCount} / ${engine.words.length} ${unit}`;
         }
-        guideRef.current?.step(computeExpectedKey(engine), flashPayload);
+        guideRef.current?.step(guideState.nextKey, flashPayload, typoCue);
       } else if (flashPayload) {
-        guideRef.current?.step(computeExpectedKey(engine), flashPayload);
+        guideRef.current?.step(guideState.nextKey, flashPayload, typoCue);
       }
 
       if (outcome.completedTest) {
@@ -781,6 +883,8 @@ export function LearnWorkspace({
   // Global Tab / Esc restart shortcut (skip when popover/menu active)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (isHistoryOpenRef.current) return;
+
       if (e.key === "Escape") {
         e.preventDefault();
         startLesson(activeLessonIdRef.current);
@@ -1086,6 +1190,22 @@ export function LearnWorkspace({
 
               <button
                 type="button"
+                data-testid="strict-mode-toggle"
+                aria-pressed={strictMode}
+                title="Stop advancing past a mistake until you press Backspace and fix it"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={handleToggleStrictMode}
+                className={`rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors cursor-pointer ${
+                  strictMode
+                    ? "border-accent bg-accent/15 font-semibold text-accent shadow-accent-glow"
+                    : "border-theme-border bg-bg-card text-text-untyped hover:border-accent/50 hover:text-text-active"
+                }`}
+              >
+                Strict Mode: {strictMode ? "ON" : "OFF"}
+              </button>
+
+              <button
+                type="button"
                 data-testid="free-mode-toggle"
                 aria-pressed={progress.freeMode}
                 onPointerDown={(e) => e.preventDefault()}
@@ -1097,6 +1217,31 @@ export function LearnWorkspace({
                 }`}
               >
                 Free Mode: {progress.freeMode ? "ON" : "OFF"}
+              </button>
+
+              <button
+                type="button"
+                data-testid="lesson-history-trigger"
+                aria-haspopup="dialog"
+                aria-expanded={isHistoryOpen}
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={handleOpenHistory}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-theme-border bg-bg-card px-2.5 py-1 font-mono text-[11px] text-text-untyped transition-colors hover:border-accent/50 hover:text-text-active cursor-pointer"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="h-3 w-3 text-accent"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                >
+                  <path
+                    d="M3 12.5V8.5M8 12.5V4M13 12.5V6.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span>Stats</span>
               </button>
             </div>
           </div>
@@ -1309,11 +1454,17 @@ export function LearnWorkspace({
                   setIsFocused(true);
                 }}
                 onBlur={() => {
-                  if (statusRef.current === "finished") return;
+                  if (
+                    statusRef.current === "finished" ||
+                    isHistoryOpenRef.current
+                  ) {
+                    return;
+                  }
                   blurGraceTimerRef.current = window.setTimeout(() => {
                     if (
                       document.activeElement !== inputRef.current &&
-                      statusRef.current !== "finished"
+                      statusRef.current !== "finished" &&
+                      !isHistoryOpenRef.current
                     ) {
                       setIsFocused(false);
                     }
@@ -1386,6 +1537,19 @@ export function LearnWorkspace({
           - restart lesson
         </span>
       </footer>
+
+      {isHistoryOpen && (
+        <LessonHistoryModal
+          isOpen={isHistoryOpen}
+          progress={progress}
+          activeLessonId={activeLesson.id}
+          isSignedIn={Boolean(sessionUser)}
+          onSelectLesson={(lessonId) => {
+            startLesson(lessonId);
+          }}
+          onClose={handleCloseHistory}
+        />
+      )}
     </div>
   );
 }

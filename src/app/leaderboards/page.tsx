@@ -22,6 +22,7 @@ async function LeaderboardsLoader() {
 
   let initialData: LeaderboardPayload = {
     tab: "all-time-15s",
+    languageFilter: "all",
     entries: [],
     currentUserRank: null,
     cacheSource: "db",

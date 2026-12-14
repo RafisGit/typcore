@@ -22,12 +22,19 @@ export interface PressedKeyFlash {
   seq: number;
 }
 
+export interface GuideTypoCue {
+  message: string;
+  isErrorStop: boolean;
+}
+
 interface FingerKeyboardGuideProps {
   allowedChars: readonly string[];
   /** Next expected character ('a'..'z', ';', ',', '.', ' ', or 'Backspace') */
   nextChar: string | null;
   /** Physical key feedback flash */
   pressedFlash: PressedKeyFlash | null;
+  /** Optional concise typo position cue while typing or stopped in Strict Mode */
+  typoCue?: GuideTypoCue | null;
   /** True while the lesson prompt is actively finished */
   isFinished?: boolean;
 }
@@ -42,6 +49,7 @@ export const FingerKeyboardGuide = memo(function FingerKeyboardGuide({
   allowedChars,
   nextChar,
   pressedFlash,
+  typoCue = null,
   isFinished = false,
 }: FingerKeyboardGuideProps) {
   const allowedSet = useMemo(
@@ -102,12 +110,27 @@ export const FingerKeyboardGuide = memo(function FingerKeyboardGuide({
       data-testid="finger-keyboard-guide"
       className="w-full max-w-4xl rounded-2xl border border-theme-border bg-bg-card p-3.5 transition-colors duration-200 sm:p-5"
     >
-      {/* Single quiet target finger cue */}
+      {/* Single quiet target finger cue + exact typo position hint when active */}
       <div
         data-testid="finger-instruction-callout"
-        className="mb-3.5 flex min-h-[24px] items-center justify-center gap-2 font-mono text-xs text-text-untyped"
+        className="mb-3.5 flex min-h-[24px] flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-xs text-text-untyped"
       >
-        {targetInstruction ? (
+        {isFinished ? (
+          <span className="text-text-typed">drill complete</span>
+        ) : typoCue?.isErrorStop ? (
+          <>
+            <span
+              className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: "var(--color-error)" }}
+            />
+            <span
+              data-testid="exact-typo-cue"
+              className="font-medium text-error"
+            >
+              {typoCue.message}
+            </span>
+          </>
+        ) : targetInstruction ? (
           <>
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
@@ -119,6 +142,14 @@ export const FingerKeyboardGuide = memo(function FingerKeyboardGuide({
             <span className="font-medium text-text-active">
               {targetInstruction.instruction}
             </span>
+            {typoCue && (
+              <span
+                data-testid="exact-typo-cue"
+                className="rounded-md bg-error/15 px-1.5 py-0.5 text-[11px] font-medium text-error"
+              >
+                {typoCue.message}
+              </span>
+            )}
           </>
         ) : (
           <span className="text-text-typed">drill complete</span>
@@ -273,7 +304,8 @@ export const FingerKeyboardGuide = memo(function FingerKeyboardGuide({
 export interface LiveKeyboardGuideHandle {
   step: (
     nextChar: string | null,
-    flash?: { char: string; hadError: boolean }
+    flash?: { char: string; hadError: boolean },
+    typoCue?: GuideTypoCue | null
   ) => void;
   reset: (nextChar: string | null) => void;
 }
@@ -285,8 +317,8 @@ interface LiveFingerKeyboardGuideProps {
 }
 
 /**
- * Isolates keystroke-level nextChar & press flash state so LearnWorkspace,
- * the 12-lesson stepper, and word nodes avoid per-keystroke React re-renders.
+ * Isolates keystroke-level nextChar, typo position cue & press flash state so
+ * LearnWorkspace, the 12-lesson stepper, and word nodes avoid per-keystroke React re-renders.
  */
 export const LiveFingerKeyboardGuide = forwardRef<
   LiveKeyboardGuideHandle,
@@ -297,6 +329,7 @@ export const LiveFingerKeyboardGuide = forwardRef<
 ) {
   const [nextChar, setNextChar] = useState<string | null>(initialNextChar);
   const [pressedFlash, setPressedFlash] = useState<PressedKeyFlash | null>(null);
+  const [typoCue, setTypoCue] = useState<GuideTypoCue | null>(null);
   const flashTimerRef = useRef<number | null>(null);
   const flashSeqRef = useRef<number>(0);
 
@@ -311,9 +344,12 @@ export const LiveFingerKeyboardGuide = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      step(next, flash) {
+      step(next, flash, nextTypoCue) {
         if (next !== undefined) {
           setNextChar(next);
+        }
+        if (nextTypoCue !== undefined) {
+          setTypoCue(nextTypoCue);
         }
         if (flash) {
           flashSeqRef.current += 1;
@@ -333,6 +369,7 @@ export const LiveFingerKeyboardGuide = forwardRef<
           flashTimerRef.current = null;
         }
         setPressedFlash(null);
+        setTypoCue(null);
         setNextChar(next);
       },
     }),
@@ -344,6 +381,7 @@ export const LiveFingerKeyboardGuide = forwardRef<
       allowedChars={allowedChars}
       nextChar={nextChar}
       pressedFlash={pressedFlash}
+      typoCue={typoCue}
       isFinished={isFinished}
     />
   );

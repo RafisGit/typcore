@@ -311,6 +311,11 @@ describe("Phase 4 results validation & helpers", () => {
     assert.equal(badLanguage.ok, false);
 
     assert.equal(isAllowedModeAndValue("time", "15", "english_200"), true);
+    assert.equal(isAllowedModeAndValue("time", "15", "english_1k+punct"), true);
+    assert.equal(isAllowedModeAndValue("time", "30", "python"), true);
+    assert.equal(isAllowedModeAndValue("words", "25", "javascript+num"), true);
+    assert.equal(isAllowedModeAndValue("time", "60", "sql+punct+num"), true);
+    assert.equal(isAllowedModeAndValue("time", "15", "rust_invalid"), false);
     assert.equal(isAllowedModeAndValue("time", "2", "english_200"), false);
     assert.equal(isAllowedModeAndValue("words", "10", "english_200+punct"), true);
     assert.equal(isAllowedModeAndValue("quote", "short", "quote"), true);
@@ -347,6 +352,30 @@ describe("Phase 4 results validation & helpers", () => {
         quoteLength: "all",
       }),
       "english_200+punct+num"
+    );
+    assert.equal(
+      getLanguageLabelForConfig({
+        mode: "time",
+        timeSeconds: 15,
+        wordCount: 25,
+        punctuation: true,
+        numbers: false,
+        quoteLength: "all",
+        language: "python",
+      }),
+      "python+punct"
+    );
+    assert.equal(
+      getLanguageLabelForConfig({
+        mode: "words",
+        timeSeconds: 30,
+        wordCount: 50,
+        punctuation: false,
+        numbers: true,
+        quoteLength: "all",
+        language: "sql",
+      }),
+      "sql+num"
     );
   });
 });

@@ -1,6 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  verifySignedTestSessionTokenForRefresh,
+  validateRecoveryElapsedMs,
+} from "../test-session.ts";
+import {
+  acquireOrRecoverTestToken,
+  submitResultWithTokenRecovery,
+  type FetchLike,
+} from "../test-token-recovery.ts";
+import {
   resolveOrCreateOAuthUser,
   sanitizeAvatarUrl,
   type OAuthAccountRecord,
@@ -360,5 +369,248 @@ describe("Batch 1 OAuth account linking & email verification", () => {
     assert.notEqual(second.username, first.username);
     assert.ok(second.username.startsWith("alex_"));
     assert.equal(users.length, 2);
+  });
+});
+
+describe("Test session recovery & token refresh flow", () => {
+  const makeTimingSummary = (elapsedMs: number, keystrokeCount: number) => ({
+    elapsedMs,
+    keystrokeCount,
+    flightMeanMs: 145,
+    flightStdDevMs: 28,
+    flightMinMs: 65,
+    flightMaxMs: 310,
+    dwellMeanMs: 85,
+    dwellStdDevMs: 14,
+    burstMaxWpm: 92,
+    identicalRatio: 0.12,
+  });
+
+  it("allows refresh verification of expired tokens within stale window and validates recovery bounds", async () => {
+    const { issueSignedTestSessionToken, verifySignedTestSessionToken } =
+      await import("../test-session.ts");
+    const t0 = 1_750_000_000_000;
+    const issued = issueSignedTestSessionToken({
+      mode: "time",
+      modeValue: "15",
+      language: "english_200",
+      wordStreamHash: "hash_refresh_1",
+      userId: "user_1",
+      nowMs: t0,
+      ttlMs: 60_000,
+    });
+
+    const expiredAt = t0 + 15 * 60_000;
+    assert.equal(
+      verifySignedTestSessionToken(issued.testToken, expiredAt).ok,
+      false
+    );
+
+    const refreshCheck = verifySignedTestSessionTokenForRefresh(
+      issued.testToken,
+      expiredAt
+    );
+    assert.equal(refreshCheck.ok, true);
+    if (refreshCheck.ok) {
+      assert.equal(refreshCheck.claims.startedAt, t0);
+      assert.equal(refreshCheck.claims.wordStreamHash, "hash_refresh_1");
+    }
+
+    const tooStaleCheck = verifySignedTestSessionTokenForRefresh(
+      issued.testToken,
+      t0 + 25 * 60 * 60_000
+    );
+    assert.equal(tooStaleCheck.ok, false);
+
+    const validTimed = validateRecoveryElapsedMs("time", "15", 15_000);
+    assert.ok(typeof validTimed === "number" && validTimed >= 14_250);
+    assert.equal(validateRecoveryElapsedMs("time", "30", 5_000), null);
+    assert.equal(validateRecoveryElapsedMs("words", "10", 700_000), null);
+  });
+
+  it("recovers missing initial testToken via /api/tests/start and submits successfully", async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const fetchMock: FetchLike = async (input, init) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      calls.push({ url, body });
+
+      if (url === "/api/tests/start") {
+        assert.equal(body.recoveryElapsedMs, 15_000);
+        return new Response(JSON.stringify({ testToken: "recovered_tok_1" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      assert.equal(url, "/api/results");
+      assert.equal(body.testToken, "recovered_tok_1");
+      return new Response(
+        JSON.stringify({ isNewPersonalBest: true, previousBestWpm: 70 }),
+        { status: 201, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const startParams = {
+      mode: "time",
+      modeValue: "15",
+      language: "english_200",
+      wordStreamHash: "hash_missing_start",
+    };
+
+    const acquiredState = { token: null as string | null };
+    const acquired = await acquireOrRecoverTestToken({
+      tokenState: acquiredState,
+      startParams,
+      recoveryElapsedMs: 15_000,
+      fetchImpl: fetchMock,
+    });
+    assert.equal(acquired.ok, true);
+    if (acquired.ok) {
+      assert.equal(acquired.testToken, "recovered_tok_1");
+    }
+    assert.equal(acquiredState.token, "recovered_tok_1");
+
+    const submitState = { token: null as string | null };
+    const outcome = await submitResultWithTokenRecovery({
+      tokenState: submitState,
+      startParams,
+      recoveryElapsedMs: 15_000,
+      buildPayload: (token) => ({
+        testToken: token,
+        wordStreamHash: "hash_missing_start",
+        mode: "time",
+        modeValue: "15",
+        language: "english_200",
+        wpm: 78,
+        rawWpm: 80,
+        accuracy: 97,
+        consistency: 88,
+        completedWords: 20,
+        correctSpaces: 19,
+        correctKeystrokes: 100,
+        telemetry: [],
+        charStats: { correct: 97, incorrect: 3, extra: 0, missed: 0 },
+        timingSummary: makeTimingSummary(15_000, 100),
+      }),
+      fetchImpl: fetchMock,
+    });
+
+    assert.equal(outcome.ok, true);
+    if (outcome.ok) {
+      assert.equal(outcome.testToken, "recovered_tok_1");
+      assert.equal(outcome.data.isNewPersonalBest, true);
+    }
+    assert.equal(calls.length, 3);
+  });
+
+  it("refreshes expired testToken on 422 TEST_SESSION_INVALID but never retries ANTI_CHEAT_REJECTED", async () => {
+    const seenUrls: string[] = [];
+    const fetchRefreshMock: FetchLike = async (input, init) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? "{}")) as Record<
+        string,
+        unknown
+      >;
+      seenUrls.push(url);
+
+      if (url === "/api/results" && body.testToken === "expired_tok") {
+        return new Response(
+          JSON.stringify({
+            code: "TEST_SESSION_INVALID",
+            error: "Test session expired.",
+          }),
+          { status: 422, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url === "/api/tests/start") {
+        assert.equal(body.refreshToken, "expired_tok");
+        return new Response(JSON.stringify({ testToken: "refreshed_tok" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url === "/api/results" && body.testToken === "refreshed_tok") {
+        return new Response(
+          JSON.stringify({ isNewPersonalBest: false, previousBestWpm: 90 }),
+          { status: 201, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      throw new Error(`Unexpected fetch call to ${url}`);
+    };
+
+    const startParams = {
+      mode: "words",
+      modeValue: "25",
+      language: "english_200",
+      wordStreamHash: "hash_words_25",
+    };
+
+    const buildWordPayload = (token: string) => ({
+      testToken: token,
+      wordStreamHash: "hash_words_25",
+      mode: "words" as const,
+      modeValue: "25",
+      language: "english_200",
+      wpm: 85,
+      rawWpm: 88,
+      accuracy: 96,
+      consistency: 84,
+      completedWords: 25,
+      correctSpaces: 24,
+      correctKeystrokes: 130,
+      telemetry: [],
+      charStats: { correct: 125, incorrect: 5, extra: 0, missed: 0 },
+      timingSummary: makeTimingSummary(18_000, 130),
+    });
+
+    const refreshState = { token: "expired_tok" as string | null };
+    const refreshed = await submitResultWithTokenRecovery({
+      tokenState: refreshState,
+      startParams,
+      recoveryElapsedMs: 18_000,
+      buildPayload: buildWordPayload,
+      fetchImpl: fetchRefreshMock,
+    });
+
+    assert.equal(refreshed.ok, true);
+    assert.equal(refreshState.token, "refreshed_tok");
+    assert.deepEqual(seenUrls, [
+      "/api/results",
+      "/api/tests/start",
+      "/api/results",
+    ]);
+
+    const antiCheatUrls: string[] = [];
+    const fetchAntiCheatMock: FetchLike = async (input) => {
+      const url = String(input);
+      antiCheatUrls.push(url);
+      return new Response(
+        JSON.stringify({
+          code: "ANTI_CHEAT_REJECTED",
+          error: "Keystroke timing anomaly detected.",
+        }),
+        { status: 422, headers: { "Content-Type": "application/json" } }
+      );
+    };
+
+    const antiCheatOutcome = await submitResultWithTokenRecovery({
+      tokenState: { token: "valid_tok" },
+      startParams,
+      recoveryElapsedMs: 18_000,
+      buildPayload: buildWordPayload,
+      fetchImpl: fetchAntiCheatMock,
+    });
+
+    assert.equal(antiCheatOutcome.ok, false);
+    if (!antiCheatOutcome.ok) {
+      assert.equal(antiCheatOutcome.retryable, false);
+      assert.equal(antiCheatOutcome.errorCode, "ANTI_CHEAT_REJECTED");
+      assert.match(antiCheatOutcome.errorMessage, /anomaly/i);
+    }
+    assert.deepEqual(antiCheatUrls, ["/api/results"]);
   });
 });

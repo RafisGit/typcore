@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  LEADERBOARD_LANGUAGE_FILTERS,
   LEADERBOARD_TABS,
+  formatLeaderboardLanguage,
+  type LeaderboardLanguageFilter,
   type LeaderboardPayload,
   type LeaderboardTab,
 } from "@/lib/leaderboard-meta";
@@ -78,6 +81,8 @@ export function LeaderboardsView({
 }: LeaderboardsViewProps) {
   const [data, setData] = useState<LeaderboardPayload>(initialData);
   const [activeTab, setActiveTab] = useState<LeaderboardTab>(initialData.tab);
+  const [languageFilter, setLanguageFilter] =
+    useState<LeaderboardLanguageFilter>(initialData.languageFilter ?? "all");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const { syncAccountBestWpm } = useTheme();
@@ -86,16 +91,22 @@ export function LeaderboardsView({
     syncAccountBestWpm(userBestWpm);
   }, [syncAccountBestWpm, userBestWpm]);
 
-  const handleSelectTab = async (tab: LeaderboardTab) => {
-    if (tab === activeTab || isLoading) return;
-    setActiveTab(tab);
+  const fetchLeaderboardView = async (
+    nextTab: LeaderboardTab,
+    nextLang: LeaderboardLanguageFilter
+  ) => {
+    if (isLoading) return;
+    setActiveTab(nextTab);
+    setLanguageFilter(nextLang);
     setIsLoading(true);
     setErrorMsg(null);
 
     try {
       const publicQuery = isSignedIn ? "" : "&public=1";
+      const langQuery =
+        nextLang !== "all" ? `&lang=${encodeURIComponent(nextLang)}` : "";
       const res = await fetch(
-        `/api/leaderboards?tab=${encodeURIComponent(tab)}${publicQuery}`,
+        `/api/leaderboards?tab=${encodeURIComponent(nextTab)}${langQuery}${publicQuery}`,
         isSignedIn ? { cache: "no-store" } : undefined
       );
       if (!res.ok) {
@@ -108,6 +119,16 @@ export function LeaderboardsView({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSelectTab = async (tab: LeaderboardTab) => {
+    if (tab === activeTab || isLoading) return;
+    await fetchLeaderboardView(tab, languageFilter);
+  };
+
+  const handleSelectLanguage = async (lang: LeaderboardLanguageFilter) => {
+    if (lang === languageFilter || isLoading) return;
+    await fetchLeaderboardView(activeTab, lang);
   };
 
   const activeMeta =
@@ -201,6 +222,35 @@ export function LeaderboardsView({
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Filter leaderboards by language or code set"
+            className="inline-flex flex-wrap gap-1 rounded-xl border border-theme-border bg-bg-card p-1 font-mono text-[11px]"
+          >
+            {LEADERBOARD_LANGUAGE_FILTERS.map((filter) => {
+              const selected = filter.id === languageFilter;
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  data-testid={`lb-lang-${filter.id}`}
+                  aria-pressed={selected}
+                  disabled={isLoading}
+                  onClick={() => void handleSelectLanguage(filter.id)}
+                  className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer disabled:opacity-60 ${
+                    selected
+                      ? "bg-accent/15 text-accent font-semibold"
+                      : "text-text-untyped hover:text-text-active"
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Logged-in user's current rank banner */}
         {isSignedIn ? (
           <div
@@ -283,6 +333,7 @@ export function LeaderboardsView({
                     <th className="py-2.5 pr-4 font-normal">raw</th>
                     <th className="py-2.5 pr-4 font-normal">acc</th>
                     <th className="py-2.5 pr-4 font-normal">consistency</th>
+                    <th className="py-2.5 pr-4 font-normal">set</th>
                     <th className="py-2.5 font-normal text-right">date</th>
                   </tr>
                 </thead>
@@ -329,6 +380,11 @@ export function LeaderboardsView({
                       </td>
                       <td className="py-3 pr-4 text-text-active">
                         {entry.consistency}%
+                      </td>
+                      <td className="py-3 pr-4 text-text-untyped">
+                        <span className="rounded-md border border-theme-border bg-bg-card-alt/60 px-2 py-0.5 text-[10px] text-text-active/85">
+                          {formatLeaderboardLanguage(entry.language)}
+                        </span>
                       </td>
                       <td className="py-3 text-right text-text-untyped">
                         {formatDate(entry.recordedAt)}

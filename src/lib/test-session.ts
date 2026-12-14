@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 
 export const TEST_SESSION_TTL_MS = 30 * 60_000;
 export const WALL_CLOCK_NETWORK_GRACE_MS = 2_500;
+export const MAX_RECOVERY_ELAPSED_MS = 600_000;
+export const MAX_REFRESH_STALE_MS = 24 * 60 * 60_000;
 
 export interface TestSessionClaims {
   jti: string;
@@ -69,6 +71,7 @@ export function issueSignedTestSessionToken(input: {
   language: string;
   wordStreamHash: string;
   nowMs?: number;
+  startedAtMs?: number;
   ttlMs?: number;
 }): {
   testToken: string;
@@ -77,6 +80,8 @@ export function issueSignedTestSessionToken(input: {
   expiresAt: number;
 } {
   const nowMs = input.nowMs ?? Date.now();
+  const startedAt =
+    input.startedAtMs !== undefined ? Math.round(input.startedAtMs) : nowMs;
   const ttlMs = input.ttlMs ?? TEST_SESSION_TTL_MS;
   const jti = crypto.randomBytes(16).toString("hex");
   const claims: TestSessionClaims = {
@@ -86,7 +91,7 @@ export function issueSignedTestSessionToken(input: {
     modeValue: input.modeValue,
     language: input.language,
     wordStreamHash: input.wordStreamHash,
-    startedAt: nowMs,
+    startedAt,
     expiresAt: nowMs + ttlMs,
   };
 
@@ -100,9 +105,9 @@ export function issueSignedTestSessionToken(input: {
   };
 }
 
-export function verifySignedTestSessionToken(
+function parseAndVerifySignature(
   token: string,
-  nowMs = Date.now()
+  nowMs: number
 ):
   | { ok: true; claims: TestSessionClaims }
   | { ok: false; reason: string } {
@@ -155,10 +160,6 @@ export function verifySignedTestSessionToken(
     return { ok: false, reason: "Incomplete test session claims." };
   }
 
-  if (c.expiresAt <= nowMs) {
-    return { ok: false, reason: "Test session token has expired." };
-  }
-
   if (c.startedAt > nowMs + WALL_CLOCK_NETWORK_GRACE_MS) {
     return { ok: false, reason: "Test session timestamp is in the future." };
   }
@@ -176,6 +177,70 @@ export function verifySignedTestSessionToken(
       expiresAt: c.expiresAt,
     },
   };
+}
+
+export function verifySignedTestSessionToken(
+  token: string,
+  nowMs = Date.now()
+):
+  | { ok: true; claims: TestSessionClaims }
+  | { ok: false; reason: string } {
+  const checked = parseAndVerifySignature(token, nowMs);
+  if (!checked.ok) return checked;
+
+  if (checked.claims.expiresAt <= nowMs) {
+    return { ok: false, reason: "Test session token has expired." };
+  }
+
+  return checked;
+}
+
+/**
+ * Verifies HMAC integrity of a previously issued token even after TTL expiry
+ * so `/api/tests/start` can mint a replacement while preserving the authentic server `startedAt`.
+ */
+export function verifySignedTestSessionTokenForRefresh(
+  token: string,
+  nowMs = Date.now(),
+  maxStaleMs = MAX_REFRESH_STALE_MS
+):
+  | { ok: true; claims: TestSessionClaims }
+  | { ok: false; reason: string } {
+  const checked = parseAndVerifySignature(token, nowMs);
+  if (!checked.ok) return checked;
+
+  if (nowMs - checked.claims.expiresAt > maxStaleMs) {
+    return {
+      ok: false,
+      reason: "Test session token is too old to refresh.",
+    };
+  }
+
+  return checked;
+}
+
+export function validateRecoveryElapsedMs(
+  mode: string,
+  modeValue: string,
+  recoveryElapsedMs: unknown
+): number | null {
+  if (
+    typeof recoveryElapsedMs !== "number" ||
+    !Number.isFinite(recoveryElapsedMs) ||
+    recoveryElapsedMs < 250 ||
+    recoveryElapsedMs > MAX_RECOVERY_ELAPSED_MS
+  ) {
+    return null;
+  }
+
+  if (mode === "time") {
+    const expectedMs = Number(modeValue) * 1000;
+    if (!Number.isFinite(expectedMs) || recoveryElapsedMs < expectedMs - 750) {
+      return null;
+    }
+  }
+
+  return Math.round(recoveryElapsedMs);
 }
 
 export const MAX_MEMORY_CONSUMED_TOKENS = 5_000;

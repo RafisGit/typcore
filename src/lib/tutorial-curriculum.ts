@@ -1,3 +1,11 @@
+import {
+  applyInputAction,
+  findFirstTypoInWord,
+  type EngineStepOutcome,
+  type KeyInputAction,
+  type TypingEngineState,
+  type WordTypoInfo,
+} from "./typing-engine.ts";
 import { TOP_200_WORDS } from "./words.ts";
 
 export type LessonKind = "keys" | "words";
@@ -1708,4 +1716,209 @@ export function generateLessonContent(
   }
 
   return assertValidLessonTokens(lesson.id, result, options);
+}
+
+export type TutorialStrictReason = "unfixed_typo" | "incomplete_word";
+
+export interface TutorialStepOutcome extends EngineStepOutcome {
+  didMutate: boolean;
+  blockedByStrict: boolean;
+  strictReason: TutorialStrictReason | null;
+  typo: WordTypoInfo | null;
+}
+
+export interface TutorialGuideFeedback {
+  nextKey: string | null;
+  typo: WordTypoInfo | null;
+  calloutText: string | null;
+  isErrorStop: boolean;
+}
+
+function formatGlyphLabel(ch: string | null): string {
+  if (ch === null) return "";
+  if (ch === " ") return "Space";
+  return ch.length === 1 && /[a-z]/.test(ch) ? ch.toUpperCase() : ch;
+}
+
+/**
+ * Computes the next keyboard/finger target plus exact first-typo position cue
+ * from the active engine state so both standard and Strict Mode give clear hints.
+ */
+export function getTutorialGuideState(
+  engine: TypingEngineState,
+  options: {
+    strictMode?: boolean;
+    strictReason?: TutorialStrictReason | null;
+  } = {}
+): TutorialGuideFeedback {
+  const idx = engine.currentWordIndex;
+  if (idx >= engine.words.length) {
+    return {
+      nextKey: null,
+      typo: null,
+      calloutText: null,
+      isErrorStop: false,
+    };
+  }
+
+  const target = engine.words[idx];
+  const typed = engine.typedWords[idx] ?? "";
+  const typo = findFirstTypoInWord(target, typed);
+  const strictMode = Boolean(options.strictMode);
+
+  if (options.strictReason === "incomplete_word" && !typo) {
+    const missingIdx = typed.length;
+    const expected = target[missingIdx] ?? null;
+    const expectedLabel = formatGlyphLabel(expected);
+    return {
+      nextKey: expected,
+      typo: null,
+      calloutText: expected
+        ? `Finish word before Space — press ${expectedLabel} at position ${
+            missingIdx + 1
+          }`
+        : "Finish the active word before advancing",
+      isErrorStop: true,
+    };
+  }
+
+  const mustFixBeforeProceeding =
+    typo !== null && (strictMode || typed.length >= target.length);
+
+  if (mustFixBeforeProceeding && typo) {
+    if (typo.isExtraOnly) {
+      return {
+        nextKey: "Backspace",
+        typo,
+        calloutText: `Fix character at position ${typo.position} — remove extra '${typo.actualChar}' (Backspace)`,
+        isErrorStop: true,
+      };
+    }
+
+    const expectedLabel = formatGlyphLabel(typo.expectedChar);
+    const actualLabel = formatGlyphLabel(typo.actualChar);
+    return {
+      nextKey: "Backspace",
+      typo,
+      calloutText: `Fix character at position ${typo.position} (expected ${expectedLabel}, got ${actualLabel}) · Backspace`,
+      isErrorStop: true,
+    };
+  }
+
+  const nextKey =
+    typed.length < target.length
+      ? target[typed.length] ?? null
+      : idx < engine.words.length - 1
+        ? " "
+        : null;
+
+  if (typo) {
+    const expectedLabel = formatGlyphLabel(typo.expectedChar);
+    return {
+      nextKey,
+      typo,
+      calloutText: typo.isExtraOnly
+        ? `Extra char at position ${typo.position}`
+        : `Fix character at position ${typo.position} (${expectedLabel})`,
+      isErrorStop: false,
+    };
+  }
+
+  return {
+    nextKey,
+    typo: null,
+    calloutText: null,
+    isErrorStop: false,
+  };
+}
+
+/**
+ * Applies a tutorial key action with optional Strict / Stop-on-Error enforcement.
+ * In Strict Mode, mistakes remain visible on the exact glyph while preventing
+ * further forward characters or Space until Backspace clears the divergence.
+ */
+export function applyTutorialInputAction(
+  state: TypingEngineState,
+  action: KeyInputAction,
+  options: { strictMode?: boolean } = {}
+): TutorialStepOutcome {
+  const strictMode = Boolean(options.strictMode);
+  const idx = state.currentWordIndex;
+
+  if (idx >= state.words.length) {
+    return {
+      startedTest: false,
+      completedTest: false,
+      hadError: false,
+      affectedWordIndices: [],
+      didMutate: false,
+      blockedByStrict: false,
+      strictReason: null,
+      typo: null,
+    };
+  }
+
+  const target = state.words[idx];
+  const typed = state.typedWords[idx] ?? "";
+  const existingTypo = findFirstTypoInWord(target, typed);
+
+  if (strictMode && action.type === "char" && existingTypo !== null) {
+    return {
+      startedTest: false,
+      completedTest: false,
+      hadError: true,
+      affectedWordIndices: [],
+      didMutate: false,
+      blockedByStrict: true,
+      strictReason: "unfixed_typo",
+      typo: existingTypo,
+    };
+  }
+
+  if (strictMode && action.type === "space" && typed.length > 0) {
+    if (existingTypo !== null) {
+      return {
+        startedTest: false,
+        completedTest: false,
+        hadError: true,
+        affectedWordIndices: [],
+        didMutate: false,
+        blockedByStrict: true,
+        strictReason: "unfixed_typo",
+        typo: existingTypo,
+      };
+    }
+
+    if (typed !== target) {
+      return {
+        startedTest: false,
+        completedTest: false,
+        hadError: true,
+        affectedWordIndices: [],
+        didMutate: false,
+        blockedByStrict: true,
+        strictReason: "incomplete_word",
+        typo: null,
+      };
+    }
+  }
+
+  const outcome = applyInputAction(state, action, "custom");
+  const didMutate = outcome.affectedWordIndices.length > 0;
+  const activeIdx = state.currentWordIndex;
+  const nextTypo =
+    activeIdx < state.words.length
+      ? findFirstTypoInWord(
+          state.words[activeIdx],
+          state.typedWords[activeIdx] ?? ""
+        )
+      : null;
+
+  return {
+    ...outcome,
+    didMutate,
+    blockedByStrict: false,
+    strictReason: null,
+    typo: nextTypo,
+  };
 }

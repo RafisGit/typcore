@@ -8,6 +8,7 @@ import type {
 } from "./typing-engine.ts";
 
 import {
+  WORD_LANGUAGE_OPTIONS,
   getLanguageLabelForConfig,
   getModeValueForConfig,
   type PersistedMode,
@@ -73,13 +74,13 @@ export const PB_GRID_SPECS: ReadonlyArray<{
   mode: "time" | "words";
   modeValue: "15" | "30" | "60" | "10" | "25" | "50";
 }> = [
-  { key: "15s", label: "15s", mode: "time", modeValue: "15" },
-  { key: "30s", label: "30s", mode: "time", modeValue: "30" },
-  { key: "60s", label: "60s", mode: "time", modeValue: "60" },
-  { key: "10w", label: "10 words", mode: "words", modeValue: "10" },
-  { key: "25w", label: "25 words", mode: "words", modeValue: "25" },
-  { key: "50w", label: "50 words", mode: "words", modeValue: "50" },
-];
+    { key: "15s", label: "15s", mode: "time", modeValue: "15" },
+    { key: "30s", label: "30s", mode: "time", modeValue: "30" },
+    { key: "60s", label: "60s", mode: "time", modeValue: "60" },
+    { key: "10w", label: "10 words", mode: "words", modeValue: "10" },
+    { key: "25w", label: "25 words", mode: "words", modeValue: "25" },
+    { key: "50w", label: "50 words", mode: "words", modeValue: "50" },
+  ];
 
 const VALID_MODES = new Set<string>(["time", "words", "quote", "custom"]);
 
@@ -90,12 +91,14 @@ const ALLOWED_MODE_VALUES: Record<PersistedMode, ReadonlySet<string>> = {
   custom: new Set(["custom"]),
 };
 
-const ALLOWED_STANDARD_LANGUAGES = new Set([
-  "english_200",
-  "english_200+punct",
-  "english_200+num",
-  "english_200+punct+num",
-]);
+const ALLOWED_STANDARD_LANGUAGES = new Set<string>(
+  WORD_LANGUAGE_OPTIONS.flatMap((opt) => [
+    opt.id,
+    `${opt.id}+punct`,
+    `${opt.id}+num`,
+    `${opt.id}+punct+num`,
+  ])
+);
 
 export function computeIsRankedEligible(
   mode: string,
@@ -507,8 +510,8 @@ export async function saveTestResultInTransaction(
       meta.previous_best_wpm !== null && meta.previous_best_wpm !== undefined
         ? Number(meta.previous_best_wpm)
         : isNewPb
-        ? null
-        : latestPb.bestWpm;
+          ? null
+          : latestPb.bestWpm;
 
     return {
       result: createdResult,
@@ -738,11 +741,11 @@ export async function getUserProfileDashboard(
     startOffset + pageSize <= recentProgressionRows.length
       ? recentProgressionRows.slice(startOffset, startOffset + pageSize)
       : await db.testResult.findMany({
-          where: { userId },
-          orderBy: { createdAt: "desc" },
-          skip: startOffset,
-          take: pageSize,
-        });
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        skip: startOffset,
+        take: pageSize,
+      });
 
   const chronological = [...recentProgressionRows].reverse();
 

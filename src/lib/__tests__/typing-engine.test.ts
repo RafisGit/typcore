@@ -1,7 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { TOP_200_WORDS, generateWords, parseCustomText } from "../words.ts";
-import { QUOTES, getRandomQuote, quoteToWords } from "../quotes.ts";
+import {
+  ENGLISH_1K_WORDS,
+  JAVASCRIPT_WORDS,
+  PYTHON_WORDS,
+  SQL_WORDS,
+  TOP_200_WORDS,
+  WORD_LIST_BY_LANGUAGE,
+  generateWords,
+  parseCustomText,
+} from "../words.ts";
+import { QUOTES, filterQuotes, getRandomQuote, quoteToWords } from "../quotes.ts";
 import {
   DEFAULT_THEME_ID,
   FREE_THEMES,
@@ -10,6 +19,8 @@ import {
   getNewlyUnlockedThemes,
   getThemeById,
   getUnlockedThemeIds,
+  isMilestoneUnlockEligibleResult,
+  isMilestoneUnlockEligibleSavedRun,
   isThemeUnlocked,
   resolveAllowedThemeId,
 } from "../themes.ts";
@@ -100,6 +111,54 @@ describe("word generation & modifiers", () => {
     );
     assert.deepEqual(normalized, ['"Hello,"', "she", "said-it's", "a", "test..."]);
   });
+
+  it("supports english_1k and programming/SQL word generators with modifiers", () => {
+    assert.equal(ENGLISH_1K_WORDS.length, 1000);
+    assert.equal(new Set(ENGLISH_1K_WORDS).size, 1000);
+    for (const word of ENGLISH_1K_WORDS) {
+      assert.match(word, /^[a-z]+$/);
+    }
+
+    const eng1kRun = generateWords(80, { language: "english_1k" });
+    assert.equal(eng1kRun.length, 80);
+    for (let i = 1; i < eng1kRun.length; i++) {
+      assert.notEqual(eng1kRun[i], eng1kRun[i - 1]);
+      assert.ok((ENGLISH_1K_WORDS as readonly string[]).includes(eng1kRun[i]));
+    }
+
+    const codeSets = [
+      ["python", PYTHON_WORDS],
+      ["javascript", JAVASCRIPT_WORDS],
+      ["sql", SQL_WORDS],
+    ] as const;
+
+    for (const [lang, expectedPool] of codeSets) {
+      assert.ok(expectedPool.length >= 80, `${lang} token pool should be rich`);
+      assert.equal(new Set(expectedPool).size, expectedPool.length);
+      for (const token of expectedPool) {
+        assert.match(token, /^[\x21-\x7E]+$/);
+      }
+
+      const generated = generateWords(60, { language: lang });
+      assert.equal(generated.length, 60);
+      for (let i = 0; i < generated.length; i++) {
+        assert.ok(WORD_LIST_BY_LANGUAGE[lang].includes(generated[i]));
+        if (i > 0) assert.notEqual(generated[i], generated[i - 1]);
+      }
+
+      const withMods = generateWords(80, {
+        language: lang,
+        punctuation: true,
+        numbers: true,
+      });
+      assert.equal(withMods.length, 80);
+      assert.ok(withMods.some((tok) => /\d+/.test(tok)));
+      if (lang === "python") {
+        // Code punctuation preserves keyword casing (e.g. "def" never becomes "Def")
+        assert.ok(!withMods.some((tok) => tok === "Def" || tok === "Self"));
+      }
+    }
+  });
 });
 
 describe("quotes dataset", () => {
@@ -118,6 +177,13 @@ describe("quotes dataset", () => {
 
     const shortQuote = getRandomQuote("short");
     assert.equal(shortQuote.length, "short");
+
+    const progMedium = filterQuotes({ length: "medium", topic: "programming" });
+    assert.ok(progMedium.length > 0);
+    assert.ok(progMedium.every((q) => q.length === "medium" && q.topic === "programming"));
+
+    const litMatches = filterQuotes({ topic: "literature", query: "tolkien" });
+    assert.ok(litMatches.some((q) => q.author.includes("Tolkien")));
   });
 });
 
@@ -573,5 +639,144 @@ describe("themes", () => {
       ["nebula", "abyss"]
     );
     assert.deepEqual(getNewlyUnlockedThemes(65, 62), []);
+  });
+
+  it("restricts new local milestone unlocks to valid time (>=15s) or words (>=10w) runs with >=85% accuracy", () => {
+    const baseChars = { correct: 75, incorrect: 2, extra: 0, missed: 0 };
+    const makeResult = (overrides: {
+      mode?: "time" | "words" | "quote" | "custom";
+      timeSeconds?: 15 | 30 | 60;
+      wordCount?: 10 | 25 | 50;
+      netWpm?: number;
+      accuracy?: number;
+      elapsedMs?: number;
+      correctCharsForWpm?: number;
+      correctKeystrokes?: number;
+      completedWords?: number;
+    }) => ({
+      netWpm: overrides.netWpm ?? 82,
+      accuracy: overrides.accuracy ?? 94,
+      elapsedMs: overrides.elapsedMs ?? 15_000,
+      correctCharsForWpm: overrides.correctCharsForWpm ?? 75,
+      correctKeystrokes: overrides.correctKeystrokes ?? 80,
+      completedWords: overrides.completedWords ?? 16,
+      config: {
+        mode: overrides.mode ?? "time",
+        timeSeconds: overrides.timeSeconds ?? 15,
+        wordCount: overrides.wordCount ?? 10,
+        punctuation: false,
+        numbers: false,
+        quoteLength: "all" as const,
+        language: "english_200" as const,
+      },
+      characters: baseChars,
+    });
+
+    // Standard 15s time run and jitter-boundary completion qualify
+    assert.equal(isMilestoneUnlockEligibleResult(makeResult({})), true);
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ elapsedMs: 14_300 })),
+      true
+    );
+
+    // Aborted/too-short 30s timed run is rejected
+    assert.equal(
+      isMilestoneUnlockEligibleResult(
+        makeResult({ timeSeconds: 30, elapsedMs: 9_000 })
+      ),
+      false
+    );
+
+    // Standard 10-word run with >=85% accuracy and >=30 chars qualifies
+    assert.equal(
+      isMilestoneUnlockEligibleResult(
+        makeResult({
+          mode: "words",
+          wordCount: 10,
+          completedWords: 10,
+          elapsedMs: 4_500,
+          accuracy: 85,
+          correctCharsForWpm: 42,
+          correctKeystrokes: 50,
+        })
+      ),
+      true
+    );
+
+    // Short custom snippets, quotes, low accuracy (<85%), low char counts, and >260 WPM do not qualify
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ mode: "custom" })),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ mode: "quote" })),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ accuracy: 84 })),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleResult(
+        makeResult({ mode: "words", wordCount: 10, completedWords: 10, correctCharsForWpm: 20 })
+      ),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ correctKeystrokes: 15 })),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleResult(makeResult({ netWpm: 265 })),
+      false
+    );
+
+    // Saved run helper gates persist/sync paths symmetrically
+    assert.equal(
+      isMilestoneUnlockEligibleSavedRun({
+        mode: "time",
+        modeValue: "15",
+        wpm: 84,
+        accuracy: 92,
+        elapsedMs: 15_000,
+        keystrokeCount: 90,
+      }),
+      true
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleSavedRun({
+        mode: "custom",
+        modeValue: "custom",
+        wpm: 110,
+        accuracy: 99,
+        elapsedMs: 5_000,
+        keystrokeCount: 60,
+      }),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleSavedRun({
+        mode: "words",
+        modeValue: "25",
+        wpm: 90,
+        accuracy: 80,
+        elapsedMs: 14_000,
+        keystrokeCount: 120,
+      }),
+      false
+    );
+    assert.equal(
+      isMilestoneUnlockEligibleSavedRun({
+        mode: "time",
+        modeValue: "30",
+        wpm: 90,
+        accuracy: 95,
+        isRankedEligible: false,
+      }),
+      false
+    );
+
+    // Pre-existing PB remains backward-compatible
+    assert.equal(isThemeUnlocked("royal-gold", 80), true);
   });
 });

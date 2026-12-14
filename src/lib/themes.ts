@@ -1,3 +1,5 @@
+import type { TestResult } from "./typing-engine.ts";
+
 export type ThemeId =
   | "monkeytype"
   | "evergreen"
@@ -221,6 +223,145 @@ export function getThemeById(id: string | null | undefined): ThemeDefinition {
     return THEMES[0];
   }
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
+}
+
+export const MIN_MILESTONE_UNLOCK_ACCURACY = 85;
+export const MIN_MILESTONE_UNLOCK_TIME_SECONDS = 15;
+export const MIN_MILESTONE_UNLOCK_WORD_COUNT = 10;
+export const MIN_MILESTONE_UNLOCK_WORD_CHARS = 30;
+export const MAX_MILESTONE_UNLOCK_WPM = 260;
+
+export interface MilestoneUnlockSavedRunInput {
+  mode: string;
+  modeValue: string;
+  wpm: number;
+  accuracy: number;
+  elapsedMs?: number;
+  keystrokeCount?: number;
+  isRankedEligible?: boolean;
+}
+
+function hasValidCommonUnlockMetrics(
+  wpm: number,
+  accuracy: number,
+  elapsedMs: number | undefined,
+  keystrokes: number | undefined
+): boolean {
+  if (!Number.isFinite(wpm) || wpm <= 0 || wpm > MAX_MILESTONE_UNLOCK_WPM) {
+    return false;
+  }
+  if (!Number.isFinite(accuracy) || accuracy < MIN_MILESTONE_UNLOCK_ACCURACY) {
+    return false;
+  }
+  if (elapsedMs !== undefined && (!Number.isFinite(elapsedMs) || elapsedMs <= 0)) {
+    return false;
+  }
+  if (keystrokes !== undefined && (!Number.isFinite(keystrokes) || keystrokes < 20)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Only standard time (>=15s) or words (>=10w) runs meeting minimum duration,
+ * keystroke/character volume, and >=85% accuracy may unlock local milestone themes.
+ */
+export function isMilestoneUnlockEligibleResult(
+  result: Pick<
+    TestResult,
+    | "netWpm"
+    | "accuracy"
+    | "elapsedMs"
+    | "correctCharsForWpm"
+    | "correctKeystrokes"
+    | "completedWords"
+    | "config"
+  >
+): boolean {
+  if (
+    !hasValidCommonUnlockMetrics(
+      result.netWpm,
+      result.accuracy,
+      result.elapsedMs,
+      result.correctKeystrokes
+    )
+  ) {
+    return false;
+  }
+
+  if (result.config.mode === "time") {
+    if (result.config.timeSeconds < MIN_MILESTONE_UNLOCK_TIME_SECONDS) {
+      return false;
+    }
+    const minElapsedMs = Math.max(
+      14_250,
+      result.config.timeSeconds * 1000 - 750
+    );
+    return result.elapsedMs >= minElapsedMs;
+  }
+
+  if (result.config.mode === "words") {
+    if (result.config.wordCount < MIN_MILESTONE_UNLOCK_WORD_COUNT) {
+      return false;
+    }
+    return (
+      result.completedWords >= result.config.wordCount &&
+      result.completedWords >= MIN_MILESTONE_UNLOCK_WORD_COUNT &&
+      result.elapsedMs >= 1_500 &&
+      result.correctCharsForWpm >= MIN_MILESTONE_UNLOCK_WORD_CHARS
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Validates saved/persisted run payloads (e.g. post-submit or guest OAuth return)
+ * before propagating their WPM into local milestone theme unlocks.
+ */
+export function isMilestoneUnlockEligibleSavedRun(
+  run: MilestoneUnlockSavedRunInput
+): boolean {
+  if (run.isRankedEligible === false) {
+    return false;
+  }
+  if (
+    !hasValidCommonUnlockMetrics(
+      run.wpm,
+      run.accuracy,
+      run.elapsedMs,
+      run.keystrokeCount
+    )
+  ) {
+    return false;
+  }
+
+  if (run.mode === "time") {
+    const seconds = Number(run.modeValue);
+    if (!Number.isInteger(seconds) || seconds < MIN_MILESTONE_UNLOCK_TIME_SECONDS) {
+      return false;
+    }
+    if (run.elapsedMs !== undefined) {
+      const minElapsedMs = Math.max(14_250, seconds * 1000 - 750);
+      if (run.elapsedMs < minElapsedMs) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  if (run.mode === "words") {
+    const wordCount = Number(run.modeValue);
+    if (!Number.isInteger(wordCount) || wordCount < MIN_MILESTONE_UNLOCK_WORD_COUNT) {
+      return false;
+    }
+    if (run.elapsedMs !== undefined && run.elapsedMs < 1_500) {
+      return false;
+    }
+    return true;
+  }
+
+  return false;
 }
 
 export function isThemeUnlocked(

@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { getSafeSessionUser } from "@/auth";
 import {
   getLeaderboardData,
+  isValidLeaderboardLanguage,
   isValidLeaderboardTab,
+  type LeaderboardLanguageFilter,
   type LeaderboardTab,
 } from "@/lib/leaderboards-service";
 import { isDatabaseConfigured, prisma } from "@/lib/prisma";
@@ -50,6 +52,12 @@ export async function GET(request: NextRequest) {
   const tab: LeaderboardTab = isValidLeaderboardTab(tabParam)
     ? tabParam
     : "all-time-15s";
+  const langParam = request.nextUrl.searchParams.get("lang");
+  const languageFilter: LeaderboardLanguageFilter = isValidLeaderboardLanguage(
+    langParam
+  )
+    ? langParam
+    : "all";
 
   const cacheControlHeader = isExplicitPublic
     ? "public, s-maxage=20, stale-while-revalidate=60"
@@ -59,6 +67,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         tab,
+        languageFilter,
         entries: [],
         currentUserRank: null,
         cacheSource: "db",
@@ -77,7 +86,9 @@ export async function GET(request: NextRequest) {
     const payload = await getLeaderboardData(
       prisma,
       tab,
-      sessionUser?.id ?? null
+      sessionUser?.id ?? null,
+      new Date(),
+      languageFilter
     );
     return NextResponse.json(
       {

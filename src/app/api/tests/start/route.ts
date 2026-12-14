@@ -1,9 +1,18 @@
+import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getSafeSessionUser } from "@/auth";
+import { isDatabaseConfigured, prisma } from "@/lib/prisma";
 import { buildRequestClientBucket, checkRateLimit } from "@/lib/rate-limit";
 import { isAllowedModeAndValue } from "@/lib/results-service";
-import { issueSignedTestSessionToken } from "@/lib/test-session";
+import {
+  hashTestToken,
+  isTokenConsumed,
+  issueSignedTestSessionToken,
+  markTokenConsumed,
+  validateRecoveryElapsedMs,
+  verifySignedTestSessionTokenForRefresh,
+} from "@/lib/test-session";
 
 function hasAuthSessionCookie(request: NextRequest): boolean {
   return request.cookies.getAll().some(
@@ -80,12 +89,151 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const nowMs = Date.now();
+  const refreshToken =
+    typeof raw.refreshToken === "string" ? raw.refreshToken.trim() : "";
+
+  if (refreshToken.length > 0) {
+    const check = verifySignedTestSessionTokenForRefresh(refreshToken, nowMs);
+    if (!check.ok) {
+      return NextResponse.json({ error: check.reason }, { status: 422 });
+    }
+
+    const oldClaims = check.claims;
+    if (
+      oldClaims.mode !== mode ||
+      oldClaims.modeValue !== modeValue ||
+      oldClaims.language !== language ||
+      oldClaims.wordStreamHash !== wordStreamHash
+    ) {
+      return NextResponse.json(
+        { error: "Refresh token parameters do not match test session." },
+        { status: 422 }
+      );
+    }
+
+    if (
+      oldClaims.userId &&
+      sessionUser &&
+      oldClaims.userId !== sessionUser.id
+    ) {
+      return NextResponse.json(
+        { error: "Refresh token belongs to a different user." },
+        { status: 403 }
+      );
+    }
+    if (oldClaims.userId && !sessionUser) {
+      return NextResponse.json(
+        { error: "Authentication required to refresh this session token." },
+        { status: 401 }
+      );
+    }
+
+    if (await isTokenConsumed(oldClaims.jti, nowMs)) {
+      return NextResponse.json(
+        { error: "Test session token has already been used." },
+        { status: 409 }
+      );
+    }
+
+    const oldTokenHash = hashTestToken(oldClaims.jti);
+    if (isDatabaseConfigured()) {
+      try {
+        await prisma.consumedTestToken.create({
+          data: {
+            tokenHash: oldTokenHash,
+            userId: sessionUser?.id ?? oldClaims.userId ?? null,
+            expiresAt: new Date(
+              Math.max(nowMs + 60_000, oldClaims.expiresAt + 60_000)
+            ),
+          },
+        });
+      } catch (err) {
+        if (
+          err instanceof Prisma.PrismaClientKnownRequestError &&
+          err.code === "P2002"
+        ) {
+          await markTokenConsumed(oldClaims.jti, oldClaims.expiresAt, nowMs);
+          return NextResponse.json(
+            { error: "Test session token has already been used." },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
+    await markTokenConsumed(
+      oldClaims.jti,
+      Math.max(nowMs + 60_000, oldClaims.expiresAt + 60_000),
+      nowMs
+    );
+
+    const issued = issueSignedTestSessionToken({
+      userId: sessionUser?.id ?? oldClaims.userId ?? null,
+      mode,
+      modeValue,
+      language,
+      wordStreamHash,
+      nowMs,
+      startedAtMs: oldClaims.startedAt,
+    });
+
+    return NextResponse.json(
+      {
+        testToken: issued.testToken,
+        startedAt: issued.startedAt,
+        expiresAt: issued.expiresAt,
+      },
+      { status: 201 }
+    );
+  }
+
+  let startedAtMs: number | undefined;
+  if (raw.recoveryElapsedMs !== undefined) {
+    const recoveryChecks = [
+      checkRateLimit(`${clientBucket}:recover`, 8, 10 * 60_000),
+    ];
+    if (sessionUser) {
+      recoveryChecks.push(
+        checkRateLimit(`tests:recover:user:${sessionUser.id}`, 8, 10 * 60_000)
+      );
+    }
+    const recoveryLimits = await Promise.all(recoveryChecks);
+    const recoveryBlocked = recoveryLimits.find((r) => !r.allowed);
+    if (recoveryBlocked) {
+      return NextResponse.json(
+        { error: "Too many session recovery attempts. Please wait a moment." },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(recoveryBlocked.retryAfterSeconds),
+          },
+        }
+      );
+    }
+
+    const safeElapsed = validateRecoveryElapsedMs(
+      mode,
+      modeValue,
+      raw.recoveryElapsedMs
+    );
+    if (safeElapsed === null) {
+      return NextResponse.json(
+        { error: "Invalid elapsed duration for session recovery." },
+        { status: 422 }
+      );
+    }
+    startedAtMs = nowMs - safeElapsed;
+  }
+
   const issued = issueSignedTestSessionToken({
     userId: sessionUser?.id ?? null,
     mode,
     modeValue,
     language,
     wordStreamHash,
+    nowMs,
+    startedAtMs,
   });
 
   return NextResponse.json(

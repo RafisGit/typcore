@@ -12,8 +12,10 @@ import {
   MAX_MEMORY_CACHE_ENTRIES,
 } from "../cache.ts";
 import {
+  getLeaderboardCacheKey,
   getLeaderboardData,
   invalidateAllLeaderboards,
+  isValidLeaderboardLanguage,
   isValidLeaderboardTab,
   type LeaderboardDatabaseClient,
 } from "../leaderboards-service.ts";
@@ -551,10 +553,13 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
       async findMany({ where, distinct, take }) {
         let filtered = dailyResults.filter(
           (r) =>
-            r.createdAt >= where.createdAt.gte &&
+            (!where.createdAt || r.createdAt >= where.createdAt.gte) &&
             (where.isRankedEligible === undefined ||
               r.isRankedEligible === where.isRankedEligible) &&
-            (!where.mode || where.mode.in.includes(r.mode))
+            (!where.mode ||
+              (typeof where.mode === "string"
+                ? r.mode === where.mode
+                : where.mode.in.includes(r.mode)))
         );
         filtered.sort((a, b) => b.wpm - a.wpm || b.accuracy - a.accuracy);
         if (distinct?.includes("userId")) {
@@ -572,10 +577,13 @@ function createInMemoryLeaderboardDb(today: Date): LeaderboardDatabaseClient {
           .filter(
             (r) =>
               r.userId === where.userId &&
-              r.createdAt >= where.createdAt.gte &&
+              (!where.createdAt || r.createdAt >= where.createdAt.gte) &&
               (where.isRankedEligible === undefined ||
                 r.isRankedEligible === where.isRankedEligible) &&
-              (!where.mode || where.mode.in.includes(r.mode))
+              (!where.mode ||
+                (typeof where.mode === "string"
+                  ? r.mode === where.mode
+                  : where.mode.in.includes(r.mode)))
           )
           .sort((a, b) => b.wpm - a.wpm || b.accuracy - a.accuracy);
         return rows[0]
@@ -733,5 +741,138 @@ describe("Phase 5 leaderboards service", () => {
     assert.ok(capturedDailySql.includes("is_ranked_eligible"));
     assert.equal(sqlDaily.entries[0].wpm, 175);
     assert.equal(sqlDaily.currentUserRank?.rank, 61);
+  });
+
+  it("filters leaderboards safely by language/code set with fallback for invalid params", async () => {
+    assert.equal(isValidLeaderboardLanguage("all"), true);
+    assert.equal(isValidLeaderboardLanguage("python"), true);
+    assert.equal(isValidLeaderboardLanguage("javascript"), true);
+    assert.equal(isValidLeaderboardLanguage("sql"), true);
+    assert.equal(isValidLeaderboardLanguage("english_1k"), true);
+    assert.equal(isValidLeaderboardLanguage("bogus"), false);
+
+    const today = new Date("2026-12-01T10:00:00.000Z");
+    assert.equal(
+      getLeaderboardCacheKey("all-time-15s", today, "all"),
+      "lb:all-time-15s"
+    );
+    assert.equal(
+      getLeaderboardCacheKey("all-time-15s", today, "python"),
+      "lb:all-time-15s:python"
+    );
+    assert.equal(
+      getLeaderboardCacheKey("daily-top-50", today, "sql"),
+      "lb:daily-top-50:sql:2026-12-01"
+    );
+
+    await invalidateAllLeaderboards(today);
+
+    const testRows = [
+      {
+        userId: "u_py",
+        mode: "time",
+        modeValue: "15",
+        language: "python+punct",
+        wpm: 92,
+        rawWpm: 96,
+        accuracy: 98,
+        consistency: 91,
+        isRankedEligible: true,
+        createdAt: new Date(today.getTime() + 1000),
+        user: { id: "u_py", username: "pydev", avatarUrl: null },
+      },
+      {
+        userId: "u_eng",
+        mode: "time",
+        modeValue: "15",
+        language: "english_200",
+        wpm: 145,
+        rawWpm: 150,
+        accuracy: 99,
+        consistency: 94,
+        isRankedEligible: true,
+        createdAt: new Date(today.getTime() + 2000),
+        user: { id: "u_eng", username: "fasteng", avatarUrl: null },
+      },
+    ];
+
+    const langDb: LeaderboardDatabaseClient = {
+      personalBest: {
+        async findMany() {
+          return [];
+        },
+        async findUnique() {
+          return null;
+        },
+        async count() {
+          return 0;
+        },
+      },
+      testResult: {
+        async findMany({ where, distinct, take }) {
+          let filtered = testRows.filter(
+            (r) =>
+              (!where.createdAt || r.createdAt >= where.createdAt.gte) &&
+              (where.isRankedEligible === undefined ||
+                r.isRankedEligible === where.isRankedEligible) &&
+              (!where.mode ||
+                (typeof where.mode === "string"
+                  ? r.mode === where.mode
+                  : where.mode.in.includes(r.mode))) &&
+              (!where.modeValue || r.modeValue === where.modeValue) &&
+              (!where.language || where.language.in.includes(r.language))
+          );
+          filtered.sort((a, b) => b.wpm - a.wpm || b.accuracy - a.accuracy);
+          if (distinct?.includes("userId")) {
+            const seen = new Set<string>();
+            filtered = filtered.filter((r) => {
+              if (seen.has(r.userId)) return false;
+              seen.add(r.userId);
+              return true;
+            });
+          }
+          return take !== undefined ? filtered.slice(0, take) : filtered;
+        },
+        async findFirst({ where }) {
+          const filtered = testRows.filter(
+            (r) =>
+              r.userId === where.userId &&
+              (!where.createdAt || r.createdAt >= where.createdAt.gte) &&
+              (!where.modeValue || r.modeValue === where.modeValue) &&
+              (!where.language || where.language.in.includes(r.language))
+          );
+          return filtered[0]
+            ? {
+                wpm: filtered[0].wpm,
+                accuracy: filtered[0].accuracy,
+                createdAt: filtered[0].createdAt,
+              }
+            : null;
+        },
+      },
+    };
+
+    const python15s = await getLeaderboardData(
+      langDb,
+      "all-time-15s",
+      "u_py",
+      today,
+      "python"
+    );
+    assert.equal(python15s.languageFilter, "python");
+    assert.equal(python15s.entries.length, 1);
+    assert.equal(python15s.entries[0].username, "pydev");
+    assert.equal(python15s.entries[0].language, "python+punct");
+    assert.equal(python15s.currentUserRank?.rank, 1);
+
+    const invalidFallback = await getLeaderboardData(
+      langDb,
+      "daily-top-50",
+      null,
+      today,
+      "invalid-set" as unknown as "all"
+    );
+    assert.equal(invalidFallback.languageFilter, "all");
+    assert.equal(invalidFallback.entries.length, 2);
   });
 });

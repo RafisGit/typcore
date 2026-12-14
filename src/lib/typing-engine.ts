@@ -1,4 +1,5 @@
 import type { QuoteLengthFilter } from "./quotes.ts";
+import type { WordLanguage } from "./test-config-meta.ts";
 
 export type CharState =
   | "untyped"
@@ -18,6 +19,7 @@ export interface TestConfig {
   punctuation: boolean;
   numbers: boolean;
   quoteLength: QuoteLengthFilter;
+  language?: WordLanguage;
 }
 
 export const TIMED_OPTIONS: readonly TimedOption[] = [15, 30, 60];
@@ -102,6 +104,70 @@ export function createEngineState(words: string[]): TypingEngineState {
     currentWordIndex: 0,
     totalKeystrokes: 0,
     correctKeystrokes: 0,
+  };
+}
+
+export interface WordTypoInfo {
+  /** 0-based index of the first diverging character in the word */
+  index: number;
+  /** 1-based human-readable character position in the word */
+  position: number;
+  /** Expected character at `index`, or null when extra characters extend past target length */
+  expectedChar: string | null;
+  /** Actual typed character at `index` */
+  actualChar: string;
+  /** Total mismatched + extra character positions currently in the word */
+  errorCount: number;
+  /** True when typed matches target cleanly up to target.length and only has extra chars */
+  isExtraOnly: boolean;
+}
+
+/**
+ * Finds the first character index where `typed` diverges from `target`,
+ * returning position metadata and total mismatch count for active word highlighting.
+ */
+export function findFirstTypoInWord(
+  target: string,
+  typed: string
+): WordTypoInfo | null {
+  if (!typed) return null;
+
+  const overlap = Math.min(target.length, typed.length);
+  let firstMismatchIdx = -1;
+  let mismatchCount = 0;
+
+  for (let i = 0; i < overlap; i++) {
+    if (typed[i] !== target[i]) {
+      if (firstMismatchIdx === -1) {
+        firstMismatchIdx = i;
+      }
+      mismatchCount += 1;
+    }
+  }
+
+  const extraCount = Math.max(0, typed.length - target.length);
+  if (mismatchCount === 0 && extraCount === 0) {
+    return null;
+  }
+
+  if (firstMismatchIdx !== -1) {
+    return {
+      index: firstMismatchIdx,
+      position: firstMismatchIdx + 1,
+      expectedChar: target[firstMismatchIdx] ?? null,
+      actualChar: typed[firstMismatchIdx] ?? "",
+      errorCount: mismatchCount + extraCount,
+      isExtraOnly: false,
+    };
+  }
+
+  return {
+    index: target.length,
+    position: target.length + 1,
+    expectedChar: null,
+    actualChar: typed[target.length] ?? "",
+    errorCount: extraCount,
+    isExtraOnly: true,
   };
 }
 

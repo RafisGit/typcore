@@ -22,13 +22,24 @@ import {
   extractCommittedInputText,
   keyboardEventToAction,
 } from "@/lib/input-bridge";
+import {
+  acquireOrRecoverTestToken,
+  submitResultWithTokenRecovery,
+  type TestSessionStartParams,
+} from "@/lib/test-token-recovery";
+import {
+  isMilestoneUnlockEligibleResult,
+  isMilestoneUnlockEligibleSavedRun,
+} from "@/lib/themes";
 import { computeWordStreamHash } from "@/lib/word-hash";
 import { computeViewportScrollState } from "@/lib/viewport-scroll";
 import {
+  formatWordLanguageDisplay,
   getLanguageLabelForConfig,
   getModeValueForConfig,
   type QuoteLengthFilter,
   type SaveResultPayload,
+  type WordLanguage,
 } from "@/lib/test-config-meta";
 import { getRandomQuote, quoteToWords, type QuoteEntry } from "@/lib/quotes";
 import { soundEngine } from "@/lib/sound";
@@ -74,6 +85,11 @@ const ResultsView = dynamic(
 
 const CustomTextModal = dynamic(
   () => import("./CustomTextModal").then((mod) => mod.CustomTextModal),
+  { ssr: false }
+);
+
+const QuoteBrowserModal = dynamic(
+  () => import("./QuoteBrowserModal").then((mod) => mod.QuoteBrowserModal),
   { ssr: false }
 );
 
@@ -207,6 +223,7 @@ const DEFAULT_CONFIG: TestConfig = {
   punctuation: false,
   numbers: false,
   quoteLength: "all",
+  language: "english_200",
 };
 
 const DEFAULT_CUSTOM_TEXT =
@@ -215,10 +232,12 @@ const DEFAULT_CUSTOM_TEXT =
 function buildSessionWords(
   config: TestConfig,
   customText: string,
-  previousQuoteId?: string
+  previousQuoteId?: string,
+  explicitQuote?: QuoteEntry | null
 ): { words: string[]; quote: QuoteEntry | null } {
   if (config.mode === "quote") {
-    const quote = getRandomQuote(config.quoteLength, previousQuoteId);
+    const quote =
+      explicitQuote ?? getRandomQuote(config.quoteLength, previousQuoteId);
     return { words: quoteToWords(quote), quote };
   }
 
@@ -234,6 +253,7 @@ function buildSessionWords(
     config.mode === "time" ? TIMED_INITIAL_WORDS : config.wordCount;
   return {
     words: generateWords(count, {
+      language: config.language ?? "english_200",
       punctuation: config.punctuation,
       numbers: config.numbers,
     }),
@@ -250,10 +270,7 @@ function getInitialCounterLabel(config: TestConfig, totalWords: number): string 
 function getHeaderBadgeText(config: TestConfig): string {
   if (config.mode === "quote") return `quote · ${config.quoteLength}`;
   if (config.mode === "custom") return "custom text";
-  const parts = ["english 200"];
-  if (config.punctuation) parts.push("punct");
-  if (config.numbers) parts.push("num");
-  return parts.join(" + ");
+  return formatWordLanguageDisplay(getLanguageLabelForConfig(config));
 }
 
 export function TypingTest({
@@ -266,10 +283,12 @@ export function TypingTest({
     id: number;
     words: string[];
     quoteAuthor: string | null;
+    quoteId: string | null;
   }>(() => ({
     id: 1,
     words: initialWords,
     quoteAuthor: null,
+    quoteId: null,
   }));
   const [status, setStatus] = useState<TestStatus>("idle");
   const [isFocused, setIsFocused] = useState<boolean>(true);
@@ -283,6 +302,7 @@ export function TypingTest({
     retryable?: boolean;
   } | null>(null);
   const [isCustomModalOpen, setIsCustomModalOpen] = useState<boolean>(false);
+  const [isQuoteBrowserOpen, setIsQuoteBrowserOpen] = useState<boolean>(false);
   const [customTextDraft, setCustomTextDraft] =
     useState<string>(DEFAULT_CUSTOM_TEXT);
 
@@ -307,6 +327,7 @@ export function TypingTest({
   const configRef = useRef<TestConfig>(DEFAULT_CONFIG);
   const customTextRef = useRef<string>(DEFAULT_CUSTOM_TEXT);
   const isCustomModalOpenRef = useRef<boolean>(false);
+  const isQuoteBrowserOpenRef = useRef<boolean>(false);
   const activeQuoteRef = useRef<QuoteEntry | null>(null);
   const focusModeRef = useRef<boolean>(false);
   const lastMouseRef = useRef<{ x: number; y: number } | null>(null);
@@ -338,6 +359,7 @@ export function TypingTest({
   const serverSessionPromiseRef = useRef<Promise<string | null> | null>(null);
   const serverSessionTokenRef = useRef<string | null>(null);
   const lastTimingSummaryRef = useRef<KeystrokeTimingSummary | null>(null);
+  const isSubmittingSaveRef = useRef<boolean>(false);
 
   const registerWordRef = useCallback(
     (index: number, el: HTMLDivElement | null) => {
@@ -355,7 +377,11 @@ export function TypingTest({
   }, []);
 
   const focusInput = useCallback(() => {
-    if (statusRef.current === "finished" || isCustomModalOpenRef.current) {
+    if (
+      statusRef.current === "finished" ||
+      isCustomModalOpenRef.current ||
+      isQuoteBrowserOpenRef.current
+    ) {
       return;
     }
     if (blurGraceTimerRef.current !== null) {
@@ -593,72 +619,13 @@ export function TypingTest({
     []
   );
 
-  const persistResultPayload = useCallback(async (payload: SaveResultPayload) => {
-    setSaveStatus({ status: "saving" });
-    try {
-      const response = await fetch("/api/results", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        const errBody = (await response.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        setSaveStatus({
-          status: "error",
-          errorMessage: errBody.error ?? "Failed to save score.",
-        });
-        return;
-      }
-
-      const data = (await response.json()) as {
-        isNewPersonalBest: boolean;
-        previousBestWpm: number | null;
-      };
-      setSaveStatus({
-        status: "saved",
-        isNewPersonalBest: data.isNewPersonalBest,
-        previousBestWpm: data.previousBestWpm,
-      });
-      syncAccountBestWpm(payload.wpm);
-    } catch {
-      setSaveStatus({
-        status: "error",
-        errorMessage: "Network error while saving score.",
-      });
-    }
-  }, [syncAccountBestWpm]);
-
-  const requestServerTestToken = useCallback(
-    async (
-      targetConfig: TestConfig,
-      wordStreamHash: string,
-      sessionSeq: number
-    ): Promise<string | null> => {
-      try {
-        const res = await fetch("/api/tests/start", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: targetConfig.mode,
-            modeValue: getModeValueForConfig(targetConfig),
-            language: getLanguageLabelForConfig(targetConfig),
-            wordStreamHash,
-          }),
-        });
-        if (!res.ok) return null;
-        const data = (await res.json()) as { testToken?: string };
-        const token =
-          typeof data.testToken === "string" ? data.testToken : null;
-        if (sessionSeqRef.current === sessionSeq) {
-          serverSessionTokenRef.current = token;
-        }
-        return token;
-      } catch {
-        return null;
-      }
-    },
+  const buildStartParams = useCallback(
+    (targetConfig: TestConfig, wordStreamHash: string): TestSessionStartParams => ({
+      mode: targetConfig.mode,
+      modeValue: getModeValueForConfig(targetConfig),
+      language: getLanguageLabelForConfig(targetConfig),
+      wordStreamHash,
+    }),
     []
   );
 
@@ -687,6 +654,109 @@ export function TypingTest({
       };
     },
     []
+  );
+
+  const persistCompletedResult = useCallback(
+    async (
+      completedResult: TestResult,
+      timingSummary: KeystrokeTimingSummary,
+      runSeq: number
+    ) => {
+      if (isSubmittingSaveRef.current) return;
+      isSubmittingSaveRef.current = true;
+      setSaveStatus({ status: "saving" });
+
+      const startParams = buildStartParams(
+        completedResult.config,
+        activeWordStreamHashRef.current
+      );
+
+      try {
+        const existingToken =
+          serverSessionTokenRef.current ??
+          (serverSessionPromiseRef.current
+            ? await serverSessionPromiseRef.current
+            : null);
+        if (sessionSeqRef.current !== runSeq) return;
+
+        const tokenState = { token: existingToken };
+        const outcome = await submitResultWithTokenRecovery({
+          tokenState,
+          startParams,
+          recoveryElapsedMs: completedResult.elapsedMs,
+          buildPayload: (token) =>
+            toSavePayload(completedResult, token, timingSummary),
+        });
+
+        if (sessionSeqRef.current !== runSeq) return;
+
+        if (!outcome.ok) {
+          if (tokenState.token) {
+            serverSessionTokenRef.current = tokenState.token;
+          }
+          setSaveStatus({
+            status: "error",
+            errorMessage: outcome.errorMessage ?? "Failed to save score.",
+          });
+          return;
+        }
+
+        serverSessionTokenRef.current = outcome.testToken;
+        setSaveStatus({
+          status: "saved",
+          isNewPersonalBest: Boolean(outcome.data.isNewPersonalBest),
+          previousBestWpm:
+            typeof outcome.data.previousBestWpm === "number"
+              ? outcome.data.previousBestWpm
+              : null,
+        });
+
+        if (
+          isMilestoneUnlockEligibleSavedRun({
+            mode: completedResult.config.mode,
+            modeValue: getModeValueForConfig(completedResult.config),
+            wpm: completedResult.netWpm,
+            accuracy: completedResult.accuracy,
+            elapsedMs: timingSummary.elapsedMs,
+            keystrokeCount: timingSummary.keystrokeCount,
+          })
+        ) {
+          syncAccountBestWpm(completedResult.netWpm);
+        }
+      } finally {
+        if (sessionSeqRef.current === runSeq) {
+          isSubmittingSaveRef.current = false;
+        }
+      }
+    },
+    [buildStartParams, syncAccountBestWpm, toSavePayload]
+  );
+
+  const requestServerTestToken = useCallback(
+    async (
+      targetConfig: TestConfig,
+      wordStreamHash: string,
+      sessionSeq: number
+    ): Promise<string | null> => {
+      try {
+        const res = await fetch("/api/tests/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(buildStartParams(targetConfig, wordStreamHash)),
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as { testToken?: string };
+        const token =
+          typeof data.testToken === "string" ? data.testToken : null;
+        if (sessionSeqRef.current === sessionSeq) {
+          serverSessionTokenRef.current = token;
+        }
+        return token;
+      } catch {
+        return null;
+      }
+    },
+    [buildStartParams]
   );
 
   const finishTest = useCallback(
@@ -732,41 +802,24 @@ export function TypingTest({
       setStatus("finished");
       setResult(finalResult);
       soundEngine.play("complete");
-      recordCompletedTestWpm(finalResult.netWpm);
+      if (isMilestoneUnlockEligibleResult(finalResult)) {
+        recordCompletedTestWpm(finalResult.netWpm);
+      }
 
       if (sessionUser) {
-        setSaveStatus({ status: "saving" });
         const finishedSeq = sessionSeqRef.current;
-        void (async () => {
-          const token =
-            serverSessionTokenRef.current ??
-            (serverSessionPromiseRef.current
-              ? await serverSessionPromiseRef.current
-              : null);
-          if (sessionSeqRef.current !== finishedSeq) return;
-          if (!token) {
-            setSaveStatus({
-              status: "error",
-              errorMessage: "Unable to verify test session token with server.",
-            });
-            return;
-          }
-          await persistResultPayload(
-            toSavePayload(finalResult, token, timingSummary)
-          );
-        })();
+        void persistCompletedResult(finalResult, timingSummary, finishedSeq);
       } else {
         setSaveStatus({ status: "idle" });
       }
     },
     [
       flushTelemetryThrough,
-      persistResultPayload,
+      persistCompletedResult,
       recordCompletedTestWpm,
       sessionUser,
       setFocusMode,
       stopTimerLoop,
-      toSavePayload,
     ]
   );
 
@@ -822,7 +875,11 @@ export function TypingTest({
   }, [finishTest, flushTelemetryThrough, stopTimerLoop]);
 
   const resetTest = useCallback(
-    (nextConfig?: TestConfig, customTextOverride?: string) => {
+    (
+      nextConfig?: TestConfig,
+      customTextOverride?: string,
+      explicitQuote?: QuoteEntry | null
+    ) => {
       stopTimerLoop();
       if (caretIdleTimerRef.current !== null) {
         window.clearTimeout(caretIdleTimerRef.current);
@@ -847,7 +904,8 @@ export function TypingTest({
       const { words: freshWords, quote } = buildSessionWords(
         targetConfig,
         customTextRef.current,
-        activeQuoteRef.current?.id
+        activeQuoteRef.current?.id,
+        explicitQuote
       );
       activeQuoteRef.current = quote;
 
@@ -873,6 +931,7 @@ export function TypingTest({
       serverSessionPromiseRef.current = null;
       serverSessionTokenRef.current = null;
       lastTimingSummaryRef.current = null;
+      isSubmittingSaveRef.current = false;
       statusRef.current = "idle";
       setFocusMode(false);
 
@@ -886,6 +945,7 @@ export function TypingTest({
         id: prev.id + 1,
         words: freshWords,
         quoteAuthor: quote?.author ?? null,
+        quoteId: quote?.id ?? null,
       }));
     },
     [setFocusMode, stopTimerLoop]
@@ -900,6 +960,7 @@ export function TypingTest({
     const lastWord = engine.words[engine.words.length - 1];
     const extraWords = generateWords(TIMED_APPEND_BATCH, {
       previousWord: lastWord,
+      language: configRef.current.language ?? "english_200",
       punctuation: configRef.current.punctuation,
       numbers: configRef.current.numbers,
     });
@@ -937,7 +998,11 @@ export function TypingTest({
 
   const handleEngineAction = useCallback(
     (action: KeyInputAction, timingMeta?: TimingCaptureMeta): boolean => {
-      if (statusRef.current === "finished" || isCustomModalOpenRef.current) {
+      if (
+        statusRef.current === "finished" ||
+        isCustomModalOpenRef.current ||
+        isQuoteBrowserOpenRef.current
+      ) {
         return false;
       }
 
@@ -1061,41 +1126,69 @@ export function TypingTest({
       return null;
     }
 
-    const dedupeKey = payload.testToken || raw;
+    const dedupeKey = payload.testToken || payload.wordStreamHash || raw;
     let promise = inFlightGuestSaves.get(dedupeKey);
     if (!promise) {
       promise = (async (): Promise<GuestPendingOutcome> => {
         try {
-          const res = await fetch("/api/results", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+          const tokenState = { token: payload.testToken || null };
+          const outcome = await submitResultWithTokenRecovery({
+            tokenState,
+            startParams: {
+              mode: payload.mode,
+              modeValue: payload.modeValue,
+              language: payload.language,
+              wordStreamHash: payload.wordStreamHash,
+            },
+            recoveryElapsedMs: payload.timingSummary.elapsedMs,
+            buildPayload: (token) => ({
+              ...payload,
+              testToken: token,
+            }),
           });
-          if (res.ok) {
-            const data = (await res.json()) as { isNewPersonalBest?: boolean };
+
+          if (outcome.ok) {
             try {
               window.sessionStorage.removeItem(PENDING_GUEST_RESULT_KEY);
             } catch {
               // Ignore storage cleanup error
             }
+            if (
+              isMilestoneUnlockEligibleSavedRun({
+                mode: payload.mode,
+                modeValue: payload.modeValue,
+                wpm: payload.wpm,
+                accuracy: payload.accuracy,
+                elapsedMs: payload.timingSummary.elapsedMs,
+                keystrokeCount: payload.timingSummary.keystrokeCount,
+              })
+            ) {
+              syncAccountBestWpm(payload.wpm);
+            }
             return {
               ok: true,
               retryable: false,
               message: `Saved ${payload.wpm} WPM${
-                data.isNewPersonalBest ? " · New Personal Best!" : ""
+                outcome.data.isNewPersonalBest ? " · New Personal Best!" : ""
               } to your profile.`,
             };
           }
 
-          const errBody = (await res.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          const permanent =
-            res.status === 400 || res.status === 409 || res.status === 422;
+          if (tokenState.token && tokenState.token !== payload.testToken) {
+            try {
+              window.sessionStorage.setItem(
+                PENDING_GUEST_RESULT_KEY,
+                JSON.stringify({ ...payload, testToken: tokenState.token })
+              );
+            } catch {
+              // Ignore storage error
+            }
+          }
+
           return {
             ok: false,
-            retryable: !permanent,
-            message: errBody.error ?? "Failed to save your guest score.",
+            retryable: outcome.retryable,
+            message: outcome.errorMessage || "Failed to save your guest score.",
           };
         } catch {
           return {
@@ -1111,7 +1204,7 @@ export function TypingTest({
     }
 
     return promise;
-  }, []);
+  }, [syncAccountBestWpm]);
 
   const submitPendingGuestResult = useCallback(() => {
     void executeGuestResultSubmit().then((outcome) => {
@@ -1144,7 +1237,7 @@ export function TypingTest({
 
   // Ensure initial hidden input focus on mount and after resets
   useEffect(() => {
-    if (status === "finished" || isCustomModalOpen) return;
+    if (status === "finished" || isCustomModalOpen || isQuoteBrowserOpen) return;
     const raf = window.requestAnimationFrame(() => {
       const el = inputRef.current;
       if (el) {
@@ -1156,7 +1249,7 @@ export function TypingTest({
       setIsFocused(true);
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [testSession.id, status, isCustomModalOpen]);
+  }, [testSession.id, status, isCustomModalOpen, isQuoteBrowserOpen]);
 
   // Position caret and lock 3-line viewport height on mount, reset, resize, & webfont load
   useLayoutEffect(() => {
@@ -1198,7 +1291,7 @@ export function TypingTest({
         e.preventDefault();
         return;
       }
-      if (isCustomModalOpenRef.current) return;
+      if (isCustomModalOpenRef.current || isQuoteBrowserOpenRef.current) return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
         e.preventDefault();
@@ -1280,7 +1373,11 @@ export function TypingTest({
       if (focusModeRef.current) {
         setFocusMode(false);
       }
-      if (statusRef.current === "finished" || isCustomModalOpenRef.current) {
+      if (
+        statusRef.current === "finished" ||
+        isCustomModalOpenRef.current ||
+        isQuoteBrowserOpenRef.current
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -1361,7 +1458,7 @@ export function TypingTest({
       e.preventDefault();
       return;
     }
-    if (isCustomModalOpenRef.current) return;
+    if (isCustomModalOpenRef.current || isQuoteBrowserOpenRef.current) return;
 
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
       e.preventDefault();
@@ -1547,6 +1644,20 @@ export function TypingTest({
     });
   }, [resetTest]);
 
+  const handleSelectLanguage = useCallback(
+    (language: WordLanguage) => {
+      if ((configRef.current.language ?? "english_200") === language) {
+        focusInput();
+        return;
+      }
+      resetTest({
+        ...configRef.current,
+        language,
+      });
+    },
+    [focusInput, resetTest]
+  );
+
   const handleSelectQuoteLength = useCallback(
     (quoteLength: QuoteLengthFilter) => {
       resetTest({
@@ -1554,6 +1665,37 @@ export function TypingTest({
         mode: "quote",
         quoteLength,
       });
+    },
+    [resetTest]
+  );
+
+  const handleOpenQuoteBrowser = useCallback(() => {
+    setFocusMode(false);
+    isQuoteBrowserOpenRef.current = true;
+    setIsQuoteBrowserOpen(true);
+  }, [setFocusMode]);
+
+  const handleCloseQuoteBrowser = useCallback(() => {
+    isQuoteBrowserOpenRef.current = false;
+    setIsQuoteBrowserOpen(false);
+    window.requestAnimationFrame(() => {
+      focusInput();
+    });
+  }, [focusInput]);
+
+  const handleApplyQuoteSelection = useCallback(
+    (quote: QuoteEntry) => {
+      isQuoteBrowserOpenRef.current = false;
+      setIsQuoteBrowserOpen(false);
+      resetTest(
+        {
+          ...configRef.current,
+          mode: "quote",
+          quoteLength: quote.length,
+        },
+        undefined,
+        quote
+      );
     },
     [resetTest]
   );
@@ -1590,12 +1732,23 @@ export function TypingTest({
   const handleBeforeGuestOAuth = useCallback(async () => {
     if (!result) return;
     try {
-      const token =
+      const startParams = buildStartParams(
+        result.config,
+        activeWordStreamHashRef.current
+      );
+      const existingToken =
         serverSessionTokenRef.current ??
         (serverSessionPromiseRef.current
           ? await serverSessionPromiseRef.current
           : null);
-      if (!token) return;
+      const tokenOutcome = await acquireOrRecoverTestToken({
+        tokenState: { token: existingToken },
+        startParams,
+        recoveryElapsedMs: result.elapsedMs,
+      });
+      if (!tokenOutcome.ok) return;
+      const token = tokenOutcome.testToken;
+      serverSessionTokenRef.current = token;
       const timingSummary =
         lastTimingSummaryRef.current ??
         summarizeKeystrokeTimings(
@@ -1611,35 +1764,20 @@ export function TypingTest({
     } catch {
       // Ignore storage failures
     }
-  }, [result, toSavePayload]);
+  }, [buildStartParams, result, toSavePayload]);
 
   const handleRetrySave = useCallback(() => {
-    if (!result || !sessionUser) return;
-    setSaveStatus({ status: "saving" });
-    void (async () => {
-      const token =
-        serverSessionTokenRef.current ??
-        (serverSessionPromiseRef.current
-          ? await serverSessionPromiseRef.current
-          : null);
-      if (!token) {
-        setSaveStatus({
-          status: "error",
-          errorMessage: "Unable to verify test session token with server.",
-        });
-        return;
-      }
-      const timingSummary =
-        lastTimingSummaryRef.current ??
-        summarizeKeystrokeTimings(
-          flightDeltasRef.current,
-          dwellDeltasRef.current,
-          result.elapsedMs,
-          engineRef.current.totalKeystrokes
-        );
-      await persistResultPayload(toSavePayload(result, token, timingSummary));
-    })();
-  }, [persistResultPayload, result, sessionUser, toSavePayload]);
+    if (!result || !sessionUser || isSubmittingSaveRef.current) return;
+    const timingSummary =
+      lastTimingSummaryRef.current ??
+      summarizeKeystrokeTimings(
+        flightDeltasRef.current,
+        dwellDeltasRef.current,
+        result.elapsedMs,
+        engineRef.current.totalKeystrokes
+      );
+    void persistCompletedResult(result, timingSummary, sessionSeqRef.current);
+  }, [persistCompletedResult, result, sessionUser]);
 
   return (
     <div
@@ -1746,10 +1884,13 @@ export function TypingTest({
             onSelectMode={handleSelectMode}
             onSelectTime={handleSelectTime}
             onSelectWordCount={handleSelectWordCount}
+            onSelectLanguage={handleSelectLanguage}
             onTogglePunctuation={handleTogglePunctuation}
             onToggleNumbers={handleToggleNumbers}
             onSelectQuoteLength={handleSelectQuoteLength}
+            onOpenQuoteBrowser={handleOpenQuoteBrowser}
             onOpenCustomModal={handleOpenCustomModal}
+            onFocusRestore={focusInput}
           />
         </div>
 
@@ -1801,7 +1942,8 @@ export function TypingTest({
               onBlur={() => {
                 if (
                   statusRef.current === "finished" ||
-                  isCustomModalOpenRef.current
+                  isCustomModalOpenRef.current ||
+                  isQuoteBrowserOpenRef.current
                 ) {
                   return;
                 }
@@ -1809,7 +1951,8 @@ export function TypingTest({
                   if (
                     document.activeElement !== inputRef.current &&
                     statusRef.current !== "finished" &&
-                    !isCustomModalOpenRef.current
+                    !isCustomModalOpenRef.current &&
+                    !isQuoteBrowserOpenRef.current
                   ) {
                     setFocusMode(false);
                     setIsFocused(false);
@@ -1864,7 +2007,7 @@ export function TypingTest({
               </div>
 
               {/* Subtle focus hint only if browser/tab lost focus */}
-              {!isFocused && !isCustomModalOpen && (
+              {!isFocused && !isCustomModalOpen && !isQuoteBrowserOpen && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center">
                   <span className="inline-flex items-center gap-2 rounded-lg border border-theme-border bg-bg-card px-4 py-2 font-mono text-sm text-text-active">
                     Click anywhere or start typing to focus
@@ -1951,6 +2094,16 @@ export function TypingTest({
           initialText={customTextDraft}
           onClose={handleCloseCustomModal}
           onApply={handleApplyCustomText}
+        />
+      )}
+
+      {isQuoteBrowserOpen && (
+        <QuoteBrowserModal
+          isOpen={isQuoteBrowserOpen}
+          activeQuoteId={testSession.quoteId}
+          initialLengthFilter={config.quoteLength}
+          onSelectQuote={handleApplyQuoteSelection}
+          onClose={handleCloseQuoteBrowser}
         />
       )}
     </div>

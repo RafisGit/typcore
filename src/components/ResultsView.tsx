@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AuthUserSummary, ConfiguredOAuthProviders } from "@/auth";
+import {
+  formatWordLanguageDisplay,
+  getLanguageLabelForConfig,
+} from "@/lib/test-config-meta";
 import type { TestResult } from "@/lib/typing-engine";
 import { OAuthButtons } from "./AuthButtons";
 import { ResultsChart } from "./ResultsChart";
@@ -40,10 +44,10 @@ function formatSubtitle(result: TestResult): string {
   if (config.mode === "custom") {
     return `custom · ${result.elapsedSeconds.toFixed(1)}s`;
   }
-  const mods: string[] = ["english 200"];
-  if (config.punctuation) mods.push("punct");
-  if (config.numbers) mods.push("num");
-  return `${mods.join(" + ")} · ${result.elapsedSeconds.toFixed(1)}s`;
+  const languageLabel = formatWordLanguageDisplay(
+    getLanguageLabelForConfig(config)
+  );
+  return `${languageLabel} · ${result.elapsedSeconds.toFixed(1)}s`;
 }
 
 export function ResultsView({

@@ -4,7 +4,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
-import type { ProfileDashboardData } from "@/lib/test-config-meta";
+import {
+  formatWordLanguageDisplay,
+  type ProfileDashboardData,
+} from "@/lib/test-config-meta";
 import { useTheme } from "./ThemeProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { UserAvatar } from "./UserAvatar";
@@ -23,11 +26,30 @@ interface ProfileDashboardProps {
   initialData: ProfileDashboardData;
 }
 
-function formatModeCell(mode: string, modeValue: string): string {
-  if (mode === "time") return `time ${modeValue}s`;
-  if (mode === "words") return `words ${modeValue}`;
-  if (mode === "quote") return `quote (${modeValue})`;
-  return "custom";
+function formatModeCell(
+  mode: string,
+  modeValue: string,
+  language?: string
+): string {
+  const base =
+    mode === "time"
+      ? `time ${modeValue}s`
+      : mode === "words"
+        ? `words ${modeValue}`
+        : mode === "quote"
+          ? `quote (${modeValue})`
+          : "custom";
+
+  if (
+    !language ||
+    language === "english_200" ||
+    language === "quote" ||
+    language === "custom"
+  ) {
+    return base;
+  }
+
+  return `${base} · ${formatWordLanguageDisplay(language)}`;
 }
 
 function formatDateCell(iso: string): string {
@@ -304,7 +326,7 @@ export function ProfileDashboard({ initialData }: ProfileDashboardProps) {
                   {data.recentHistory.items.map((item) => (
                     <tr key={item.id} className="hover:bg-bg-card-alt/60">
                       <td className="py-3 pr-4 text-text-active">
-                        {formatModeCell(item.mode, item.modeValue)}
+                        {formatModeCell(item.mode, item.modeValue, item.language)}
                       </td>
                       <td className="py-3 pr-4 font-semibold text-accent">
                         {item.wpm}

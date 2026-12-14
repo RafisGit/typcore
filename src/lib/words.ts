@@ -1,218 +1,43 @@
-export const TOP_200_WORDS = [
-  "the",
-  "be",
-  "of",
-  "and",
-  "a",
-  "to",
-  "in",
-  "he",
-  "have",
-  "it",
-  "that",
-  "for",
-  "they",
-  "with",
-  "as",
-  "not",
-  "on",
-  "she",
-  "at",
-  "by",
-  "this",
-  "we",
-  "you",
-  "do",
-  "but",
-  "from",
-  "or",
-  "which",
-  "one",
-  "would",
-  "all",
-  "will",
-  "there",
-  "say",
-  "who",
-  "make",
-  "when",
-  "can",
-  "more",
-  "if",
-  "no",
-  "man",
-  "out",
-  "other",
-  "so",
-  "what",
-  "time",
-  "up",
-  "go",
-  "about",
-  "than",
-  "into",
-  "could",
-  "state",
-  "only",
-  "new",
-  "year",
-  "some",
-  "take",
-  "come",
-  "these",
-  "know",
-  "see",
-  "use",
-  "get",
-  "like",
-  "then",
-  "first",
-  "any",
-  "work",
-  "now",
-  "may",
-  "such",
-  "give",
-  "over",
-  "think",
-  "most",
-  "even",
-  "find",
-  "day",
-  "also",
-  "after",
-  "way",
-  "many",
-  "must",
-  "look",
-  "before",
-  "great",
-  "back",
-  "through",
-  "long",
-  "where",
-  "much",
-  "should",
-  "well",
-  "people",
-  "down",
-  "own",
-  "just",
-  "because",
-  "good",
-  "each",
-  "those",
-  "feel",
-  "seem",
-  "how",
-  "high",
-  "too",
-  "place",
-  "little",
-  "world",
-  "very",
-  "still",
-  "nation",
-  "hand",
-  "old",
-  "life",
-  "tell",
-  "write",
-  "become",
-  "here",
-  "show",
-  "house",
-  "both",
-  "between",
-  "need",
-  "mean",
-  "call",
-  "develop",
-  "under",
-  "last",
-  "right",
-  "move",
-  "thing",
-  "general",
-  "school",
-  "never",
-  "same",
-  "another",
-  "begin",
-  "while",
-  "number",
-  "part",
-  "turn",
-  "real",
-  "leave",
-  "might",
-  "want",
-  "point",
-  "form",
-  "off",
-  "child",
-  "few",
-  "small",
-  "since",
-  "against",
-  "ask",
-  "late",
-  "home",
-  "interest",
-  "large",
-  "person",
-  "end",
-  "open",
-  "public",
-  "follow",
-  "during",
-  "present",
-  "without",
-  "again",
-  "hold",
-  "govern",
-  "around",
-  "possible",
-  "head",
-  "consider",
-  "word",
-  "program",
-  "problem",
-  "however",
-  "lead",
-  "system",
-  "set",
-  "order",
-  "eye",
-  "plan",
-  "run",
-  "keep",
-  "face",
-  "fact",
-  "group",
-  "play",
-  "stand",
-  "increase",
-  "early",
-  "course",
-  "change",
-  "help",
-  "line",
-  "city",
-] as const;
+import {
+  ENGLISH_1K_WORDS,
+  JAVASCRIPT_WORDS,
+  PYTHON_WORDS,
+  SQL_WORDS,
+  TOP_200_WORDS,
+} from "./word-lists.ts";
+import { isValidWordLanguage, type WordLanguage } from "./test-config-meta.ts";
+
+export {
+  ENGLISH_1K_WORDS,
+  JAVASCRIPT_WORDS,
+  PYTHON_WORDS,
+  SQL_WORDS,
+  TOP_200_WORDS,
+};
+
+export const WORD_LIST_BY_LANGUAGE: Record<WordLanguage, readonly string[]> = {
+  english_200: TOP_200_WORDS,
+  english_1k: ENGLISH_1K_WORDS,
+  python: PYTHON_WORDS,
+  javascript: JAVASCRIPT_WORDS,
+  sql: SQL_WORDS,
+};
 
 export interface GenerateWordsOptions {
   /** Optional deterministic RNG returning [0, 1) for reproducible tests. */
   random?: () => number;
   /** Optional word to avoid repeating as the very first generated item. */
   previousWord?: string;
-  /** Inject capitalization, commas, periods, and quotes. */
+  /** Word or programming language pool to draw from (defaults to english_200). */
+  language?: WordLanguage;
+  /** Inject capitalization/prose punctuation (English) or code delimiters (code sets). */
   punctuation?: boolean;
   /** Inject random numeric tokens into the word stream. */
   numbers?: boolean;
 }
 
 const SENTENCE_END_RE = /[.?!]$/;
+const CODE_PUNCT_END_RE = /[.,:;!?()[\]{}<>=+\-*/]$/;
 
 function generateRandomNumber(rand: () => number): string {
   const bucket = rand();
@@ -228,8 +53,8 @@ function capitalizeWord(word: string): string {
 }
 
 /**
- * Generates a randomized array of English words from the top-200 list,
- * optionally injecting numbers and punctuation while avoiding consecutive duplicates.
+ * Generates randomized tokens from the selected English vocabulary or programming
+ * language pool, optionally injecting numbers and punctuation without consecutive duplicates.
  */
 export function generateWords(
   count: number,
@@ -238,6 +63,12 @@ export function generateWords(
   if (count <= 0) return [];
 
   const rand = options.random ?? Math.random;
+  const language: WordLanguage = isValidWordLanguage(options.language)
+    ? options.language
+    : "english_200";
+  const pool = WORD_LIST_BY_LANGUAGE[language];
+  const isCodeMode =
+    language === "python" || language === "javascript" || language === "sql";
   const usePunctuation = Boolean(options.punctuation);
   const useNumbers = Boolean(options.numbers);
 
@@ -250,25 +81,46 @@ export function generateWords(
     let token: string;
     let isNumeric = false;
 
-    if (useNumbers && (!usePunctuation || !sentenceStart) && rand() < 0.16) {
+    if (
+      useNumbers &&
+      (isCodeMode || !usePunctuation || !sentenceStart) &&
+      rand() < 0.16
+    ) {
       token = generateRandomNumber(rand);
       if (token === prev) {
         token = String(Number(token) + 1);
       }
       isNumeric = true;
     } else {
-      let candidate = TOP_200_WORDS[Math.floor(rand() * TOP_200_WORDS.length)];
-      if (TOP_200_WORDS.length > 1 && candidate.toLowerCase() === prev.replace(/[^a-z0-9]/gi, "").toLowerCase()) {
-        const offset = 1 + Math.floor(rand() * (TOP_200_WORDS.length - 1));
-        const idx =
-          (TOP_200_WORDS.indexOf(candidate) + offset) % TOP_200_WORDS.length;
-        candidate = TOP_200_WORDS[idx];
+      let candidate = pool[Math.floor(rand() * pool.length)];
+      const prevNorm = isCodeMode
+        ? prev
+        : prev.replace(/[^a-z0-9]/gi, "").toLowerCase();
+      const candNorm = isCodeMode ? candidate : candidate.toLowerCase();
+
+      if (pool.length > 1 && candNorm === prevNorm) {
+        const offset = 1 + Math.floor(rand() * (pool.length - 1));
+        const idx = (pool.indexOf(candidate) + offset) % pool.length;
+        candidate = pool[idx];
       }
       token = candidate;
     }
 
     if (usePunctuation) {
-      if (sentenceStart && !isNumeric) {
+      if (isCodeMode) {
+        if (!CODE_PUNCT_END_RE.test(token)) {
+          const roll = rand();
+          if (!isNumeric && roll < 0.08 && !token.includes("(")) {
+            token = `(${token})`;
+          } else if (roll < 0.2) {
+            token = `${token},`;
+          } else if (roll < 0.3 && language !== "python") {
+            token = `${token};`;
+          } else if (roll < 0.3 && language === "python") {
+            token = `${token}:`;
+          }
+        }
+      } else if (sentenceStart && !isNumeric) {
         token = capitalizeWord(token);
         sentenceStart = false;
       } else {

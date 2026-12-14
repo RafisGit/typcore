@@ -5,14 +5,92 @@ import type {
   TestConfig,
 } from "./typing-engine.ts";
 
+export type WordLanguage =
+  | "english_200"
+  | "english_1k"
+  | "python"
+  | "javascript"
+  | "sql";
+
+export interface WordLanguageOption {
+  id: WordLanguage;
+  label: string;
+  shortLabel: string;
+  group: "english" | "code";
+  description: string;
+}
+
+export const WORD_LANGUAGE_OPTIONS: readonly WordLanguageOption[] = [
+  {
+    id: "english_200",
+    label: "english 200",
+    shortLabel: "eng 200",
+    group: "english",
+    description: "Top 200 most common English words",
+  },
+  {
+    id: "english_1k",
+    label: "english 1k",
+    shortLabel: "eng 1k",
+    group: "english",
+    description: "Expanded 1,000-word everyday vocabulary",
+  },
+  {
+    id: "python",
+    label: "python",
+    shortLabel: "python",
+    group: "code",
+    description: "Python keywords, built-ins, and idioms",
+  },
+  {
+    id: "javascript",
+    label: "javascript",
+    shortLabel: "js / ts",
+    group: "code",
+    description: "JS/TS syntax, async, array, and DOM tokens",
+  },
+  {
+    id: "sql",
+    label: "sql",
+    shortLabel: "sql",
+    group: "code",
+    description: "PostgreSQL queries, joins, and aggregates",
+  },
+];
+
+export const VALID_WORD_LANGUAGES: ReadonlySet<string> = new Set(
+  WORD_LANGUAGE_OPTIONS.map((o) => o.id)
+);
+
+export function isValidWordLanguage(value: unknown): value is WordLanguage {
+  return typeof value === "string" && VALID_WORD_LANGUAGES.has(value);
+}
+
+export function formatWordLanguageDisplay(languageLabel: string): string {
+  const [base, ...mods] = languageLabel.split("+");
+  const baseLabel =
+    WORD_LANGUAGE_OPTIONS.find((o) => o.id === base)?.label ??
+    base.replace(/_/g, " ");
+  if (mods.length === 0) return baseLabel;
+  return `${baseLabel} + ${mods.join(" + ")}`;
+}
+
 export type QuoteLengthTier = "short" | "medium" | "long";
 export type QuoteLengthFilter = "all" | QuoteLengthTier;
+export type QuoteTopic = "programming" | "literature";
+export type QuoteTopicFilter = "all" | QuoteTopic;
 
 export const QUOTE_LENGTH_OPTIONS: readonly QuoteLengthFilter[] = [
   "all",
   "short",
   "medium",
   "long",
+];
+
+export const QUOTE_TOPIC_OPTIONS: readonly QuoteTopicFilter[] = [
+  "all",
+  "programming",
+  "literature",
 ];
 
 export type PersistedMode = "time" | "words" | "quote" | "custom";
@@ -105,7 +183,10 @@ export function getModeValueForConfig(config: TestConfig): string {
 export function getLanguageLabelForConfig(config: TestConfig): string {
   if (config.mode === "quote") return "quote";
   if (config.mode === "custom") return "custom";
-  const parts = ["english_200"];
+  const baseLanguage: WordLanguage = isValidWordLanguage(config.language)
+    ? config.language
+    : "english_200";
+  const parts: string[] = [baseLanguage];
   if (config.punctuation) parts.push("punct");
   if (config.numbers) parts.push("num");
   return parts.join("+");

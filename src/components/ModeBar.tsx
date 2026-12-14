@@ -1,9 +1,11 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   QUOTE_LENGTH_OPTIONS,
+  WORD_LANGUAGE_OPTIONS,
   type QuoteLengthFilter,
+  type WordLanguage,
 } from "@/lib/test-config-meta";
 import {
   TIMED_OPTIONS,
@@ -19,10 +21,13 @@ interface ModeBarProps {
   onSelectMode: (mode: TestMode) => void;
   onSelectTime: (seconds: TimedOption) => void;
   onSelectWordCount: (count: WordCountOption) => void;
+  onSelectLanguage: (language: WordLanguage) => void;
   onTogglePunctuation: () => void;
   onToggleNumbers: () => void;
   onSelectQuoteLength: (length: QuoteLengthFilter) => void;
+  onOpenQuoteBrowser: () => void;
   onOpenCustomModal: () => void;
+  onFocusRestore?: () => void;
 }
 
 export const ModeBar = memo(function ModeBar({
@@ -30,11 +35,57 @@ export const ModeBar = memo(function ModeBar({
   onSelectMode,
   onSelectTime,
   onSelectWordCount,
+  onSelectLanguage,
   onTogglePunctuation,
   onToggleNumbers,
   onSelectQuoteLength,
+  onOpenQuoteBrowser,
   onOpenCustomModal,
+  onFocusRestore,
 }: ModeBarProps) {
+  const [langMenuOpen, setLangMenuOpen] = useState<boolean>(false);
+  const langContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!langMenuOpen) return;
+
+    const handleOutside = (e: PointerEvent) => {
+      if (
+        langContainerRef.current &&
+        !langContainerRef.current.contains(e.target as Node)
+      ) {
+        setLangMenuOpen(false);
+        onFocusRestore?.();
+      }
+    };
+
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setLangMenuOpen(false);
+        onFocusRestore?.();
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutside);
+    window.addEventListener("keydown", handleEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      window.removeEventListener("keydown", handleEscape, true);
+    };
+  }, [langMenuOpen, onFocusRestore]);
+
+  const activeLanguage = config.language ?? "english_200";
+  const activeLanguageMeta =
+    WORD_LANGUAGE_OPTIONS.find((opt) => opt.id === activeLanguage) ??
+    WORD_LANGUAGE_OPTIONS[0];
+  const englishOptions = WORD_LANGUAGE_OPTIONS.filter(
+    (opt) => opt.group === "english"
+  );
+  const codeOptions = WORD_LANGUAGE_OPTIONS.filter(
+    (opt) => opt.group === "code"
+  );
   const preventFocusSteal = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.preventDefault();
   };
@@ -84,6 +135,115 @@ export const ModeBar = memo(function ModeBar({
               <span aria-hidden="true">#</span>
               <span>numbers</span>
             </button>
+
+            <div ref={langContainerRef} className="relative ml-0.5 inline-flex items-center">
+              <button
+                type="button"
+                tabIndex={-1}
+                data-testid="language-selector-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={langMenuOpen}
+                aria-label={`Word or code set: ${activeLanguageMeta.label}`}
+                onPointerDown={preventFocusSteal}
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors cursor-pointer ${
+                  activeLanguage !== "english_200" || langMenuOpen
+                    ? "bg-bg-card-alt text-accent font-medium"
+                    : "text-text-untyped hover:text-text-active"
+                }`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="h-3 w-3"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path
+                    d="M5.25 4.5 2 8l3.25 3.5M10.75 4.5 14 8l-3.25 3.5M9 3.25 7 12.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>{activeLanguageMeta.shortLabel}</span>
+              </button>
+
+              {langMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Select word or code set"
+                  data-testid="language-menu"
+                  className="absolute left-0 top-full z-40 mt-2 w-56 rounded-xl border border-theme-border bg-bg-card p-1.5 shadow-2xl"
+                >
+                  <p className="px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-untyped">
+                    English
+                  </p>
+                  <div className="flex flex-col gap-0.5">
+                    {englishOptions.map((opt) => {
+                      const selected = opt.id === activeLanguage;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="option"
+                          tabIndex={-1}
+                          aria-selected={selected}
+                          data-testid={`language-option-${opt.id}`}
+                          onPointerDown={preventFocusSteal}
+                          onClick={() => {
+                            setLangMenuOpen(false);
+                            onSelectLanguage(opt.id);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs transition-colors cursor-pointer ${
+                            selected
+                              ? "bg-bg-card-alt font-semibold text-accent"
+                              : "text-text-active hover:bg-bg-card-alt/65"
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {selected && <span className="text-[10px]">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-1 border-t border-theme-border pt-1">
+                    <p className="px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-text-untyped">
+                      Code &amp; SQL
+                    </p>
+                    <div className="flex flex-col gap-0.5">
+                      {codeOptions.map((opt) => {
+                        const selected = opt.id === activeLanguage;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="option"
+                            tabIndex={-1}
+                            aria-selected={selected}
+                            data-testid={`language-option-${opt.id}`}
+                            onPointerDown={preventFocusSteal}
+                            onClick={() => {
+                              setLangMenuOpen(false);
+                              onSelectLanguage(opt.id);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-xs transition-colors cursor-pointer ${
+                              selected
+                                ? "bg-bg-card-alt font-semibold text-accent"
+                                : "text-text-active hover:bg-bg-card-alt/65"
+                            }`}
+                          >
+                            <span>{opt.label}</span>
+                            {selected && <span className="text-[10px]">✓</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <span aria-hidden="true" className="mx-1 h-4 w-px bg-theme-border" />
@@ -282,6 +442,16 @@ export const ModeBar = memo(function ModeBar({
               </button>
             );
           })}
+          <button
+            type="button"
+            tabIndex={-1}
+            data-testid="browse-quotes-button"
+            onPointerDown={preventFocusSteal}
+            onClick={onOpenQuoteBrowser}
+            className="ml-1 rounded-md border border-theme-border bg-bg-card-alt/60 px-2 py-1 text-text-untyped transition-colors hover:border-accent/50 hover:text-accent cursor-pointer"
+          >
+            browse
+          </button>
         </div>
       )}
 

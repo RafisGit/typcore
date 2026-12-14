@@ -1,6 +1,7 @@
 import { LESSON_MIN_ACCURACY, TUTORIAL_LESSONS } from "./tutorial-curriculum.ts";
 
 export const TUTORIAL_PROGRESS_STORAGE_KEY = "typcore-learn-progress-v1";
+export const TUTORIAL_STRICT_MODE_STORAGE_KEY = "typcore-learn-strict-mode";
 
 export interface LessonProgressRecord {
   lessonId: number;
@@ -306,4 +307,71 @@ export async function saveUserTutorialProgress(
   });
 
   return merged;
+}
+
+export function loadLocalTutorialStrictMode(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(TUTORIAL_STRICT_MODE_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveLocalTutorialStrictMode(enabled: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      TUTORIAL_STRICT_MODE_STORAGE_KEY,
+      enabled ? "true" : "false"
+    );
+  } catch {
+    // Ignore storage quota or private browsing failures
+  }
+}
+
+export interface PerLessonHistoryRow {
+  lessonId: number;
+  title: string;
+  shortTitle: string;
+  focusLabel: string;
+  completed: boolean;
+  unlocked: boolean;
+  bestWpm: number;
+  bestAccuracy: number;
+  attempts: number;
+  lastAttemptAt: string | null;
+}
+
+export function buildPerLessonHistoryRows(
+  state: TutorialProgressState
+): PerLessonHistoryRow[] {
+  return TUTORIAL_LESSONS.map((lesson) => {
+    const rec = state.lessons[lesson.id];
+    const unlocked = isLessonUnlocked(state, lesson.id);
+    const focusLabel =
+      lesson.kind === "keys"
+        ? lesson.focusChars.join(" ")
+        : lesson.id === 12
+          ? "a – z"
+          : `${lesson.wordLetterChars.slice(0, 6).join(" ")}${
+              lesson.wordLetterChars.length > 6 ? " …" : ""
+            }`;
+
+    return {
+      lessonId: lesson.id,
+      title: lesson.title,
+      shortTitle: lesson.shortTitle,
+      focusLabel,
+      completed: Boolean(rec?.completed),
+      unlocked,
+      bestWpm: rec?.bestWpm ?? 0,
+      bestAccuracy: rec?.bestAccuracy ?? 0,
+      attempts: rec?.attempts ?? 0,
+      lastAttemptAt:
+        rec && rec.attempts > 0 && rec.lastAttemptAt !== new Date(0).toISOString()
+          ? rec.lastAttemptAt
+          : null,
+    };
+  });
 }

@@ -1,4 +1,11 @@
+import {
+  WORD_LANGUAGE_OPTIONS,
+  formatWordLanguageDisplay,
+  type WordLanguage,
+} from "./test-config-meta.ts";
+
 export type LeaderboardTab = "all-time-15s" | "all-time-60s" | "daily-top-50";
+export type LeaderboardLanguageFilter = "all" | WordLanguage;
 
 export const LEADERBOARD_TABS: ReadonlyArray<{
   id: LeaderboardTab;
@@ -22,6 +29,22 @@ export const LEADERBOARD_TABS: ReadonlyArray<{
   },
 ];
 
+export const LEADERBOARD_LANGUAGE_FILTERS: ReadonlyArray<{
+  id: LeaderboardLanguageFilter;
+  label: string;
+}> = [
+  { id: "all", label: "all sets" },
+  ...WORD_LANGUAGE_OPTIONS.map((o) => ({
+    id: o.id as LeaderboardLanguageFilter,
+    label: o.label,
+  })),
+];
+
+export function formatLeaderboardLanguage(language: string | undefined): string {
+  if (!language) return "english 200";
+  return formatWordLanguageDisplay(language);
+}
+
 export interface LeaderboardEntry {
   rank: number;
   userId: string;
@@ -33,6 +56,7 @@ export interface LeaderboardEntry {
   consistency: number;
   mode: string;
   modeValue: string;
+  language?: string;
   recordedAt: string;
   isCurrentUser: boolean;
 }
@@ -46,6 +70,7 @@ export interface LeaderboardUserRankSummary {
 
 export interface LeaderboardPayload {
   tab: LeaderboardTab;
+  languageFilter?: LeaderboardLanguageFilter;
   entries: LeaderboardEntry[];
   currentUserRank: LeaderboardUserRankSummary | null;
   cacheSource: "redis" | "memory" | "db";
